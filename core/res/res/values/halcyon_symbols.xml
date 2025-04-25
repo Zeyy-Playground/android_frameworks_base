@@ -33,4 +33,7 @@
 
     <!-- API URL to fetch PIF from -->
     <java-symbol type="string" name="config_pifUpdateUrl" />
+
+    <!-- GameSpace -->
+    <java-symbol type="string" name="gamespace_new_game_added" />
 </resources>
