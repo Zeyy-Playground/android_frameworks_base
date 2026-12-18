@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (C) 2019 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -122,6 +122,13 @@ public class SecureSettings {
         Settings.Secure.CAMERA_DOUBLE_TWIST_TO_FLIP_ENABLED,
         Settings.Secure.DOUBLE_TAP_POWER_BUTTON_GESTURE_ENABLED,
         Settings.Secure.DOUBLE_TAP_POWER_BUTTON_GESTURE,
+        Settings.Secure.DOUBLE_TAP_POWER_BUTTON_GESTURE_CUSTOM_APP,
+        Settings.Secure.SECURE_LOCKSCREEN_QS_DISABLED,
+        Settings.Secure.POCKET_MODE_ENABLED,
+        Settings.Secure.NOW_PLAYING_ENABLED,
+        Settings.Secure.NOW_PLAYING_AUTO_DETECT,
+        Settings.Secure.NOW_PLAYING_LOCKSCREEN_BUTTON,
+        Settings.Secure.NOW_PLAYING_MUSIC_APP,
         Settings.Secure.CAMERA_DOUBLE_TAP_POWER_GESTURE_DISABLED,
         Settings.Secure.SYSTEM_NAVIGATION_KEYS_ENABLED,
         // ACCESSIBILITY_QS_TARGETS needs to be restored after ENABLED_ACCESSIBILITY_SERVICES

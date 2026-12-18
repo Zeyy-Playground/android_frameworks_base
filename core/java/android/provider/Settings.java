@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (C) 2006 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -11985,6 +11985,76 @@ public final class Settings {
         @Readable
         public static final String DOUBLE_TAP_POWER_BUTTON_GESTURE =
                 "double_tap_power_button_gesture";
+
+        /**
+         * Package name of the custom app to launch on double tap of the power button.
+         * @hide
+         */
+        @Readable
+        public static final String DOUBLE_TAP_POWER_BUTTON_GESTURE_CUSTOM_APP =
+                "double_tap_power_button_gesture_custom_app";
+
+        /**
+         * Whether to disable Quick Settings tiles on a secure lock screen.
+         * 0 = enabled (default), 1 = disabled on secure lock screen.
+         * @hide
+         */
+        @Readable
+        public static final String SECURE_LOCKSCREEN_QS_DISABLED =
+                "secure_lockscreen_qs_disabled";
+
+        /**
+         * Whether Pocket Mode (accidental touch prevention on lock screen) is enabled.
+         * 0 = disabled (default), 1 = enabled.
+         * @hide
+         */
+        @Readable
+        public static final String POCKET_MODE_ENABLED =
+                "pocket_mode_enabled";
+
+        /**
+         * Whether built-in Now Playing song recognition is enabled.
+         * 0 = disabled (default), 1 = enabled.
+         * @hide
+         */
+        @Readable
+        public static final String NOW_PLAYING_ENABLED =
+                "now_playing_enabled";
+
+        /**
+         * Whether built-in Now Playing automatically identifies songs when waking on lock screen.
+         * 0 = disabled (default), 1 = enabled.
+         * @hide
+         */
+        @Readable
+        public static final String NOW_PLAYING_AUTO_DETECT =
+                "now_playing_auto_detect";
+
+        /**
+         * Whether to show an on-demand identify song button on the lock screen.
+         * 0 = hidden, 1 = shown (default).
+         * @hide
+         */
+        @Readable
+        public static final String NOW_PLAYING_LOCKSCREEN_BUTTON =
+                "now_playing_lockscreen_button";
+
+        /**
+         * JSON array storing recent Now Playing identified song history.
+         * @hide
+         */
+        @Readable
+        public static final String NOW_PLAYING_HISTORY =
+                "now_playing_history";
+
+        /**
+         * Preferred music service key for opening Now Playing songs
+         * (e.g. "spotify", "ytmusic", "applemusic", "youtube", or "" for default/ask).
+         * @hide
+         */
+        @Readable
+        public static final String NOW_PLAYING_MUSIC_APP =
+                "now_playing_music_app";
 
         /**
          * Whether the camera launch gesture to double tap the power button when the screen is off
