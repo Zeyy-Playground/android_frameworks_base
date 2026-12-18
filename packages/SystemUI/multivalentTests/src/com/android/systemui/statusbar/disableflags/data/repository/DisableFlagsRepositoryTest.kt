@@ -38,6 +38,7 @@ import com.android.systemui.statusbar.disableflags.shared.model.DisableFlagsMode
 import com.android.systemui.statusbar.policy.ConfigurationController
 import com.android.systemui.statusbar.policy.RemoteInputQuickSettingsDisabler
 import com.android.systemui.statusbar.policy.ResourcesSplitShadeStateController
+import com.android.systemui.statusbar.policy.SecureLockscreenQSDisabler
 import com.android.systemui.testKosmos
 import com.android.systemui.util.mockito.any
 import com.android.systemui.util.mockito.argumentCaptor
@@ -75,15 +76,19 @@ class DisableFlagsRepositoryTest : SysuiTestCase() {
     private val logBuffer =
         LogBufferFactoryImpl(kosmos.realDumpManager, mock()).create("buffer", 10)
     private val disableFlagsLogger = DisableFlagsLogger()
+    private val secureLockscreenQSDisabler: SecureLockscreenQSDisabler = mock()
 
     @Before
     fun setUp() {
+        org.mockito.Mockito.`when`(secureLockscreenQSDisabler.adjustDisableFlags(any()))
+            .thenAnswer { it.arguments[0] }
         underTest =
             DisableFlagsRepositoryImpl(
                 commandQueue,
                 DISPLAY_ID,
                 testScope.backgroundScope,
                 remoteInputQuickSettingsDisabler,
+                secureLockscreenQSDisabler,
                 logBuffer,
                 disableFlagsLogger,
             )
