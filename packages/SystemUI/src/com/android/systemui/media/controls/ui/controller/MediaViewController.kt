@@ -21,7 +21,13 @@ import android.animation.AnimatorInflater
 import android.animation.AnimatorSet
 import android.content.Context
 import android.content.res.Configuration
+import android.database.ContentObserver
 import android.graphics.Typeface
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
+import android.provider.Settings
 import android.view.View
 import android.view.animation.Interpolator
 import androidx.annotation.VisibleForTesting
@@ -51,9 +57,14 @@ import java.lang.Float.max
 import java.lang.Float.min
 import javax.inject.Inject
 
+private const val COMPACT_MEDIA_PLAYER_MODE = "qs_compact_media_player_mode"
+
 /**
  * A class responsible for controlling a single instance of a media player handling interactions
  * with the view instance and keeping the media view states up to date.
+ *
+ * Compact media player mode is adapted from Evolution-X's "SystemUI: Media player mode toggle
+ * [1/2]" by minaripenguin <minaripenguin@users.noreply.github.com>.
  */
 open class MediaViewController
 @Inject
@@ -224,6 +235,32 @@ constructor(
     var isGutsVisible = false
         private set
 
+    private var isCompactMode: Boolean =
+        Settings.System.getIntForUser(
+            context.contentResolver,
+            COMPACT_MEDIA_PLAYER_MODE,
+            0,
+            UserHandle.USER_CURRENT,
+        ) != 0
+    private var compactModeObserverRegistered: Boolean = false
+
+    private val compactModeObserver =
+        object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean, uri: Uri?) {
+                val compactMode =
+                    Settings.System.getIntForUser(
+                        context.contentResolver,
+                        COMPACT_MEDIA_PLAYER_MODE,
+                        0,
+                        UserHandle.USER_CURRENT,
+                    ) != 0
+                if (compactMode != isCompactMode) {
+                    isCompactMode = compactMode
+                    refreshState()
+                }
+            }
+        }
+
     init {
         setUpListenersAndCallbacks()
     }
@@ -231,6 +268,13 @@ constructor(
     private fun setUpListenersAndCallbacks() {
         if (MediaControlsInComposeFlag.isEnabled) return
         mediaHostStatesManager.addController(this)
+        context.contentResolver.registerContentObserver(
+            Settings.System.getUriFor(COMPACT_MEDIA_PLAYER_MODE),
+            false,
+            compactModeObserver,
+            UserHandle.USER_ALL,
+        )
+        compactModeObserverRegistered = true
         layoutController.sizeChangedListener = { width: Int, height: Int ->
             currentWidth = width
             currentHeight = height
@@ -244,6 +288,10 @@ constructor(
      */
     fun onDestroy() {
         mediaHostStatesManager.removeController(this)
+        if (compactModeObserverRegistered) {
+            context.contentResolver.unregisterContentObserver(compactModeObserver)
+            compactModeObserverRegistered = false
+        }
         configurationController.removeCallback(configurationListener)
     }
 
@@ -291,7 +339,7 @@ constructor(
 
     /** Get the constraintSet for a given expansion */
     private fun constraintSetForExpansion(expansion: Float): ConstraintSet =
-        if (expansion > 0) expandedLayout else collapsedLayout
+        if (isCompactMode || expansion <= 0f) collapsedLayout else expandedLayout
 
     /** Set the height of UMO background constraints. */
     private fun setBackgroundHeights(height: Int) {
