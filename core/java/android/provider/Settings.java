@@ -12749,6 +12749,28 @@ public final class Settings {
         public static final String QS_TILES = "sysui_qs_tiles";
 
         /**
+         * Whether the volume slider is shown in Quick Settings.
+         *
+         * 0 indicates hidden and 1 indicates shown. A non existent value should be treated as
+         * shown.
+         *
+         * @hide
+         */
+        @Readable
+        public static final String QS_SHOW_VOLUME_SLIDER = "qs_show_volume_slider";
+
+        /**
+         * Whether the ringer mode button is shown next to the volume slider in Quick Settings.
+         *
+         * 0 indicates hidden and 1 indicates shown. A non existent value should be treated as
+         * shown.
+         *
+         * @hide
+         */
+        @Readable
+        public static final String QS_SHOW_RINGER_MODE = "qs_show_ringer_mode";
+
+        /**
          * Whether this user has enabled Quick controls.
          *
          * 0 indicates disabled and 1 indicates enabled. A non existent value should be treated as

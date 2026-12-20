@@ -18,6 +18,7 @@ package com.android.systemui.qs.ui.viewmodel
 
 import android.content.res.Configuration
 import android.content.testableContext
+import android.media.AudioManager
 import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
 import androidx.compose.ui.geometry.Rect
@@ -97,6 +98,30 @@ class QuickSettingsShadeOverlayContentViewModelTest : SysuiTestCase() {
             underTest.onScrimClicked()
 
             assertThat(currentOverlays).doesNotContain(Overlays.QuickSettingsShade)
+        }
+
+    @Test
+    fun onRingerModeClicked_cyclesNormalVibrateSilent() =
+        kosmos.runTest {
+            val viewModel =
+                quickSettingsShadeOverlayContentViewModelFactory.create(testScope.backgroundScope)
+            assertThat(viewModel.ringerMode.value.value)
+                .isEqualTo(AudioManager.RINGER_MODE_NORMAL)
+
+            viewModel.onRingerModeClicked()
+            runCurrent()
+            assertThat(viewModel.ringerMode.value.value)
+                .isEqualTo(AudioManager.RINGER_MODE_VIBRATE)
+
+            viewModel.onRingerModeClicked()
+            runCurrent()
+            assertThat(viewModel.ringerMode.value.value)
+                .isEqualTo(AudioManager.RINGER_MODE_SILENT)
+
+            viewModel.onRingerModeClicked()
+            runCurrent()
+            assertThat(viewModel.ringerMode.value.value)
+                .isEqualTo(AudioManager.RINGER_MODE_NORMAL)
         }
 
     @Test
