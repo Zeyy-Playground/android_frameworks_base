@@ -16,19 +16,12 @@
 
 package com.android.systemui.qs.ui.composable
 
-import android.content.ContentResolver
-import android.database.ContentObserver
-import android.media.AudioManager
-import android.os.UserHandle
-import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,16 +30,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -57,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -66,11 +52,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onLayoutRectChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.dimensionResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -78,7 +62,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.android.compose.PlatformSliderDefaults
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.animation.scene.ElementKey
 import com.android.compose.animation.scene.UserAction
@@ -88,7 +71,6 @@ import com.android.compose.gesture.gesturesDisabled
 import com.android.compose.lifecycle.DisposableEffectWithLifecycle
 import com.android.compose.lifecycle.LaunchedEffectWithLifecycle
 import com.android.compose.modifiers.thenIf
-import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.settingslib.volume.shared.model.RingerMode
 import com.android.systemui.brightness.ui.compose.BrightnessSliderContainer
 import com.android.systemui.brightness.ui.compose.BrightnessSliderDimensions
@@ -126,7 +108,6 @@ import com.android.systemui.statusbar.notification.stack.shared.model.ShadeScrim
 import com.android.systemui.statusbar.notification.stack.ui.view.NotificationScrollView
 import com.android.systemui.statusbar.notification.stack.ui.viewmodel.NotificationsPlaceholderViewModel
 import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.AudioStreamSliderViewModel
-import com.android.systemui.volume.panel.component.volume.ui.composable.VolumeSlider
 import com.android.systemui.volume.panel.component.volume.ui.composable.VolumeSliderDimensions
 import dagger.Lazy
 import javax.inject.Inject
@@ -434,44 +415,31 @@ private fun ContentScope.QuickSettingsLayout(
                 }
             }
 
-            if (volumeSliderViewModel != null && volumeSettings.showVolumeSlider) {
-                val volumeSliderState by volumeSliderViewModel.slider.collectAsStateWithLifecycle()
-                val currentRingerMode by ringerMode.collectAsStateWithLifecycle()
-
-                VerticalSeparator(QuickSettingsShade.Dimensions.VolumeSliderExtraPadding)
-                Box(
-                    Modifier.systemGestureExclusionInShade(
-                        enabled = { layoutState.transitionState is TransitionState.Idle }
-                    )
-                ) {
-                    VolumeSlider(
-                        modifier = Modifier.fillMaxWidth(),
-                        showLabel = false,
-                        state = volumeSliderState,
-                        onValueChange = { newValue: Float ->
-                            volumeSliderViewModel.onValueChanged(volumeSliderState, newValue)
-                        },
-                        onValueChangeFinished = {
-                            volumeSliderViewModel.onValueChangeFinished()
-                        },
-                        onIconTapped = { volumeSliderViewModel.toggleMuted(volumeSliderState) },
-                        sliderColors = PlatformSliderDefaults.defaultPlatformSliderColors(),
-                        hapticsViewModelFactory =
-                            volumeSliderViewModel.getSliderHapticsViewModelFactory(),
-                        dimensions = QuickSettingsShade.Dimensions.VolumeSliderDimensions,
-                        button =
-                            if (volumeSettings.showRingerMode) {
-                                {
-                                    RingerModeButton(
-                                        ringerMode = currentRingerMode.value,
-                                        onClick = onRingerModeClicked,
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                    )
+            val showVolumeSlider =
+                volumeSliderViewModel != null &&
+                    volumeSettings.volumeMode != VOLUME_SLIDER_MODE_NEVER
+            val volume: @Composable () -> Unit = {
+                val viewModel = volumeSliderViewModel
+                if (showVolumeSlider && viewModel != null) {
+                    VerticalSeparator(QuickSettingsShade.Dimensions.VolumeSliderExtraPadding)
+                    Box(
+                        Modifier.systemGestureExclusionInShade(
+                            enabled = { layoutState.transitionState is TransitionState.Idle }
+                        )
+                    ) {
+                        QsVolumeSliderRow(
+                            viewModel = viewModel,
+                            ringerMode = ringerMode,
+                            onRingerModeClicked = onRingerModeClicked,
+                            showRingerMode = volumeSettings.showRingerMode,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
+            }
+
+            if (showVolumeSlider && volumeSettings.sliderAtTop) {
+                volume()
             }
 
             VerticalSeparator(QuickSettingsShade.Dimensions.VerticalPadding)
@@ -482,6 +450,10 @@ private fun ContentScope.QuickSettingsLayout(
                 modifier = Modifier.fillMaxWidth(),
                 enableRevealEffect = TileRevealFlag.isEnabled,
             )
+
+            if (showVolumeSlider && !volumeSettings.sliderAtTop) {
+                volume()
+            }
 
             val buildNumberViewModel =
                 rememberViewModel("QuickSettingsShadeOverlay.BuildNumber") {
@@ -502,100 +474,6 @@ private fun ContentScope.QuickSettingsLayout(
         }
     }
 }
-
-@Composable
-private fun RingerModeButton(
-    ringerMode: Int,
-    onClick: () -> Unit,
-) {
-    val isSilent = ringerMode == AudioManager.RINGER_MODE_SILENT
-    val backgroundColor by
-        animateColorAsState(
-            targetValue =
-                if (isSilent) {
-                    LocalAndroidColorScheme.current.surfaceEffect1
-                } else {
-                    MaterialTheme.colorScheme.primary
-                }
-        )
-    val iconTint by
-        animateColorAsState(
-            targetValue =
-                if (isSilent) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onPrimary
-                }
-        )
-    val (painterRes, contentDescriptionRes) =
-        when (ringerMode) {
-            AudioManager.RINGER_MODE_VIBRATE ->
-                R.drawable.ic_volume_ringer_vibrate to R.string.accessibility_ringer_vibrate
-            AudioManager.RINGER_MODE_SILENT ->
-                R.drawable.ic_speaker_mute to R.string.accessibility_ringer_silent
-            else -> R.drawable.ic_speaker_on to R.string.stream_ring
-        }
-
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.size(52.dp).clip(CircleShape).background(backgroundColor),
-    ) {
-        Icon(
-            painter = painterResource(painterRes),
-            contentDescription = stringResource(contentDescriptionRes),
-            tint = iconTint,
-        )
-    }
-}
-
-@Composable
-private fun rememberQsVolumeSettings(): QsVolumeSettings {
-    val context = LocalContext.current
-    val cr = remember { context.contentResolver }
-
-    fun readCurrent() =
-        QsVolumeSettings(
-            showVolumeSlider = cr.readEnabledSetting(Settings.System.QS_SHOW_VOLUME_SLIDER),
-            showRingerMode = cr.readEnabledSetting(Settings.System.QS_SHOW_RINGER_MODE),
-        )
-
-    var state by remember { mutableStateOf(readCurrent()) }
-
-    DisposableEffect(Unit) {
-        val observer =
-            object : ContentObserver(null) {
-                override fun onChange(selfChange: Boolean) {
-                    context.mainExecutor.execute { state = readCurrent() }
-                }
-            }
-
-        cr.registerContentObserver(
-            Settings.System.getUriFor(Settings.System.QS_SHOW_VOLUME_SLIDER),
-            false,
-            observer,
-            UserHandle.USER_ALL,
-        )
-        cr.registerContentObserver(
-            Settings.System.getUriFor(Settings.System.QS_SHOW_RINGER_MODE),
-            false,
-            observer,
-            UserHandle.USER_ALL,
-        )
-
-        onDispose { cr.unregisterContentObserver(observer) }
-    }
-
-    return state
-}
-
-private fun ContentResolver.readEnabledSetting(key: String): Boolean =
-    runCatching { Settings.System.getIntForUser(this, key, 1, UserHandle.USER_CURRENT) != 0 }
-        .getOrElse { true }
-
-private data class QsVolumeSettings(
-    val showVolumeSlider: Boolean,
-    val showRingerMode: Boolean,
-)
 
 @Composable
 private fun VerticalSeparator(height: Dp) {

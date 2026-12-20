@@ -102,8 +102,11 @@ import com.android.systemui.qs.panels.ui.compose.EditMode
 import com.android.systemui.qs.panels.ui.compose.QuickQuickSettings
 import com.android.systemui.qs.shared.ui.QuickSettings
 import com.android.systemui.qs.shared.ui.QuickSettings.Elements.SplitShadeQuickSettings
+import com.android.systemui.qs.ui.composable.QsVolumeSliderRow
 import com.android.systemui.qs.ui.composable.QuickSettingsContent
 import com.android.systemui.qs.ui.composable.QuickSettingsShade
+import com.android.systemui.qs.ui.composable.VOLUME_SLIDER_MODE_ALWAYS
+import com.android.systemui.qs.ui.composable.rememberQsVolumeSettings
 import com.android.systemui.res.R
 import com.android.systemui.scene.session.ui.composable.SaveableSession
 import com.android.systemui.scene.shared.model.Scenes
@@ -164,8 +167,11 @@ constructor(
 
     @Composable
     override fun ContentScope.Content(modifier: Modifier) {
+        val volumeSliderCoroutineScope = rememberCoroutineScope()
         val viewModel =
-            rememberViewModel("ShadeScene-viewModel") { contentViewModelFactory.create() }
+            rememberViewModel("ShadeScene-viewModel") {
+                contentViewModelFactory.create(volumeSliderCoroutineScope)
+            }
         val headerViewModel =
             rememberViewModel("ShadeScene-headerViewModel") {
                 viewModel.shadeHeaderViewModelFactory.create()
@@ -370,6 +376,26 @@ private fun ContentScope.SingleShade(
                 val qqsLayoutPaddingBottom = 16.dp
                 val qsHorizontalMargin =
                     shadeHorizontalPadding + dimensionResource(id = R.dimen.qs_horizontal_margin)
+                val volumeSettings = rememberQsVolumeSettings()
+                val volumeSliderViewModel = viewModel.volumeSliderViewModel
+                val collapsedVolume: (@Composable () -> Unit)? =
+                    if (
+                        viewModel.isQsEnabled &&
+                            volumeSliderViewModel != null &&
+                            volumeSettings.volumeMode == VOLUME_SLIDER_MODE_ALWAYS
+                    ) {
+                        {
+                            QsVolumeSliderRow(
+                                viewModel = volumeSliderViewModel,
+                                ringerMode = viewModel.ringerMode,
+                                onRingerModeClicked = viewModel::onRingerModeClicked,
+                                showRingerMode = volumeSettings.showRingerMode,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    } else {
+                        null
+                    }
                 MediaAndQqsLayout(
                     modifier =
                         Modifier.element(QuickSettings.Elements.QuickQuickSettingsAndMedia)
@@ -430,6 +456,8 @@ private fun ContentScope.SingleShade(
                         }
                     },
                     mediaInRow = mediaInRow,
+                    volume = collapsedVolume,
+                    volumeAtTop = volumeSettings.sliderAtTop,
                 )
             },
             scrollableScrim = { onContentHeightChanged, isScrimAtRest ->
@@ -478,24 +506,32 @@ private fun ContentScope.SingleShade(
 private fun MediaAndQqsLayout(
     tiles: @Composable () -> Unit,
     media: @Composable () -> Unit,
+    volume: (@Composable () -> Unit)?,
+    volumeAtTop: Boolean,
     mediaInRow: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val modifierAnimated =
         modifier.animateContentSizeNoClip(MaterialTheme.motionScheme.defaultSpatialSpec())
     if (mediaInRow) {
-        Row(
-            modifier = modifierAnimated,
-            horizontalArrangement = spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(modifier = Modifier.weight(1f)) { tiles() }
-            Box(modifier = Modifier.weight(1f)) { media() }
+        Column(modifier = modifierAnimated, verticalArrangement = spacedBy(16.dp)) {
+            if (volume != null && volumeAtTop) volume()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f)) { tiles() }
+                Box(modifier = Modifier.weight(1f)) { media() }
+            }
+            if (volume != null && !volumeAtTop) volume()
         }
     } else {
         Column(modifier = modifierAnimated, verticalArrangement = spacedBy(16.dp)) {
+            if (volume != null && volumeAtTop) volume()
             tiles()
             media()
+            if (volume != null && !volumeAtTop) volume()
         }
     }
 }
@@ -647,6 +683,11 @@ private fun ContentScope.SplitShade(
                                                 qsContainerViewModel,
                                                 mediaInRow = false,
                                                 mediaSquishiness = { tileSquishiness },
+                                                volumeSliderViewModel =
+                                                    viewModel.volumeSliderViewModel,
+                                                ringerMode = viewModel.ringerMode,
+                                                onRingerModeClicked =
+                                                    viewModel::onRingerModeClicked,
                                             )
                                         }
                                         FooterActionsWithAnimatedVisibility(
