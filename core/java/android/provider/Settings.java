@@ -12019,7 +12019,7 @@ public final class Settings {
          */
         @Readable
         public static final String NOW_PLAYING_ENABLED =
-                "shinkai_now_playing_enabled";
+                "now_playing_enabled";
 
         /**
          * Whether built-in Now Playing automatically identifies songs when waking on lock screen.
@@ -12029,6 +12029,16 @@ public final class Settings {
         @Readable
         public static final String NOW_PLAYING_AUTO_DETECT =
                 "now_playing_auto_detect";
+
+        /**
+         * Whether built-in Now Playing performs low-power periodic song identification while
+         * the screen is off / on AOD.
+         * 0 = disabled (default), 1 = enabled.
+         * @hide
+         */
+        @Readable
+        public static final String NOW_PLAYING_SCREEN_OFF_AUTO_DETECT =
+                "now_playing_screen_off_auto_detect";
 
         /**
          * Whether to show an on-demand identify song button on the lock screen.
