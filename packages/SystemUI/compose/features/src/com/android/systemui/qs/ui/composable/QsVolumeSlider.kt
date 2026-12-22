@@ -49,6 +49,10 @@ import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.Au
 import com.android.systemui.volume.panel.component.volume.ui.composable.VolumeSlider
 import kotlinx.coroutines.flow.StateFlow
 
+private const val KEY_VOLUME_SLIDER_MODE = "qs_show_volume_slider"
+private const val KEY_VOLUME_SLIDER_POSITION = "qs_volume_slider_position"
+private const val KEY_SHOW_RINGER_MODE = "qs_show_ringer_mode"
+
 internal const val VOLUME_SLIDER_MODE_NEVER = 0
 internal const val VOLUME_SLIDER_MODE_EXPANDED = 1
 internal const val VOLUME_SLIDER_MODE_ALWAYS = 2
@@ -143,10 +147,10 @@ internal fun rememberQsVolumeSettings(): QsVolumeSettings {
     fun readCurrent() =
         QsVolumeSettings(
             volumeMode =
-                cr.readIntSetting(Settings.System.QS_SHOW_VOLUME_SLIDER, VOLUME_SLIDER_MODE_EXPANDED)
+                cr.readIntSetting(KEY_VOLUME_SLIDER_MODE, VOLUME_SLIDER_MODE_EXPANDED)
                     .coerceIn(VOLUME_SLIDER_MODE_NEVER, VOLUME_SLIDER_MODE_ALWAYS),
-            sliderAtTop = cr.readIntSetting(Settings.System.QS_VOLUME_SLIDER_POSITION, 0) == 0,
-            showRingerMode = cr.readIntSetting(Settings.System.QS_SHOW_RINGER_MODE, 1) != 0,
+            sliderAtTop = cr.readIntSetting(KEY_VOLUME_SLIDER_POSITION, 0) == 0,
+            showRingerMode = cr.readIntSetting(KEY_SHOW_RINGER_MODE, 1) != 0,
         )
 
     var state by remember { mutableStateOf(readCurrent()) }
@@ -160,19 +164,19 @@ internal fun rememberQsVolumeSettings(): QsVolumeSettings {
             }
 
         cr.registerContentObserver(
-            Settings.System.getUriFor(Settings.System.QS_SHOW_VOLUME_SLIDER),
+            Settings.System.getUriFor(KEY_VOLUME_SLIDER_MODE),
             false,
             observer,
             UserHandle.USER_ALL,
         )
         cr.registerContentObserver(
-            Settings.System.getUriFor(Settings.System.QS_VOLUME_SLIDER_POSITION),
+            Settings.System.getUriFor(KEY_VOLUME_SLIDER_POSITION),
             false,
             observer,
             UserHandle.USER_ALL,
         )
         cr.registerContentObserver(
-            Settings.System.getUriFor(Settings.System.QS_SHOW_RINGER_MODE),
+            Settings.System.getUriFor(KEY_SHOW_RINGER_MODE),
             false,
             observer,
             UserHandle.USER_ALL,
