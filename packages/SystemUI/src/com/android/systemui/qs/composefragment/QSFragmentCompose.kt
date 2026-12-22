@@ -770,13 +770,15 @@ constructor(
                 val volumeSettings = rememberQsVolumeSettings()
                 val VolumeSlider: @Composable () -> Unit = {
                     if (volumeSettings.volumeMode == VOLUME_SLIDER_MODE_ALWAYS) {
-                        QsVolumeSliderRow(
-                            viewModel = viewModel.volumeSliderViewModel,
-                            ringerMode = viewModel.ringerMode,
-                            onRingerModeClicked = viewModel::onRingerModeClicked,
-                            showRingerMode = volumeSettings.showRingerMode,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        Element(Elements.VolumeSlider, modifier = modifier) {
+                            QsVolumeSliderRow(
+                                viewModel = viewModel.volumeSliderViewModel,
+                                ringerMode = viewModel.ringerMode,
+                                onRingerModeClicked = viewModel::onRingerModeClicked,
+                                showRingerMode = volumeSettings.showRingerMode,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
                 val BrightnessSlider: @Composable () -> Unit = {
@@ -865,13 +867,15 @@ constructor(
                         val volumeSettings = rememberQsVolumeSettings()
                         val VolumeSlider: @Composable () -> Unit = {
                             if (volumeSettings.volumeMode != VOLUME_SLIDER_MODE_NEVER) {
-                                QsVolumeSliderRow(
-                                    viewModel = viewModel.volumeSliderViewModel,
-                                    ringerMode = viewModel.ringerMode,
-                                    onRingerModeClicked = viewModel::onRingerModeClicked,
-                                    showRingerMode = volumeSettings.showRingerMode,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
+                                Element(Elements.VolumeSlider, modifier = modifier) {
+                                    QsVolumeSliderRow(
+                                        viewModel = viewModel.volumeSliderViewModel,
+                                        ringerMode = viewModel.ringerMode,
+                                        onRingerModeClicked = viewModel::onRingerModeClicked,
+                                        showRingerMode = volumeSettings.showRingerMode,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                             }
                         }
                         val BrightnessSlider: @Composable () -> Unit = {
@@ -1499,16 +1503,21 @@ fun QuickQuickSettingsLayout(
                 Box(modifier = Modifier.weight(1f)) { tiles() }
                 Box(modifier = Modifier.weight(1f)) { media() }
             }
+            if (showSlider == 2 && !sliderAtTop) {
+                brightness()
+            }
+            if (!volumeAtTop) {
+                volume()
+            }
         } else {
             tiles()
+            if (showSlider == 2 && !sliderAtTop) {
+                brightness()
+            }
+            if (!volumeAtTop) {
+                volume()
+            }
             media()
-        }
-
-        if (!volumeAtTop) {
-            volume()
-        }
-        if (showSlider == 2 && !sliderAtTop) {
-            brightness()
         }
     }
 }
@@ -1546,6 +1555,9 @@ fun QuickSettingsLayout(
             ) {
                 Box(modifier = Modifier.weight(1f)) { tiles() }
                 Box(modifier = Modifier.weight(1f)) { media() }
+            }
+            if (showSlider != 0 && !sliderAtTop) {
+                brightness()
             }
             if (!volumeAtTop) {
                 volume()
