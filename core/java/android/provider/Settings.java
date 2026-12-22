@@ -12883,6 +12883,28 @@ public final class Settings {
         public static final String QS_SHOW_RINGER_MODE = "qs_show_ringer_mode";
 
         /**
+         * Whether data usage is shown in the Wi-Fi and mobile data Quick Settings tiles.
+         *
+         * 0 indicates hidden and 1 indicates shown. A non existent value should be treated as
+         * shown.
+         *
+         * @hide
+         */
+        @Readable
+        public static final String QS_SHOW_DATA_USAGE_TILE = "qs_show_data_usage_tile";
+
+        /**
+         * Reset cycle used for the data usage shown in Quick Settings.
+         *
+         * 0 indicates 1 day, 1 indicates 2 days and 2 indicates 1 month. A non existent value
+         * should be treated as 0.
+         *
+         * @hide
+         */
+        @Readable
+        public static final String QS_DATA_USAGE_CYCLE = "qs_data_usage_cycle";
+
+        /**
          * Whether this user has enabled Quick controls.
          *
          * 0 indicates disabled and 1 indicates enabled. A non existent value should be treated as
