@@ -150,9 +150,13 @@ import com.android.systemui.qs.panels.ui.compose.EditMode
 import com.android.systemui.qs.panels.ui.compose.QuickQuickSettings
 import com.android.systemui.qs.panels.ui.compose.TileGrid
 import com.android.systemui.qs.shared.ui.QuickSettings.Elements
+import com.android.systemui.qs.ui.composable.QsVolumeSliderRow
 import com.android.systemui.qs.ui.composable.QuickSettingsShade
 import com.android.systemui.qs.ui.composable.QuickSettingsShade.systemGestureExclusionInShade
 import com.android.systemui.qs.ui.composable.QuickSettingsTheme
+import com.android.systemui.qs.ui.composable.VOLUME_SLIDER_MODE_ALWAYS
+import com.android.systemui.qs.ui.composable.VOLUME_SLIDER_MODE_NEVER
+import com.android.systemui.qs.ui.composable.rememberQsVolumeSettings
 import com.android.systemui.res.R
 import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.statusbar.policy.ConfigurationController
@@ -763,6 +767,18 @@ constructor(
                         }
                     }
 
+                val volumeSettings = rememberQsVolumeSettings()
+                val VolumeSlider: @Composable () -> Unit = {
+                    if (volumeSettings.volumeMode == VOLUME_SLIDER_MODE_ALWAYS) {
+                        QsVolumeSliderRow(
+                            viewModel = viewModel.volumeSliderViewModel,
+                            ringerMode = viewModel.ringerMode,
+                            onRingerModeClicked = viewModel::onRingerModeClicked,
+                            showRingerMode = volumeSettings.showRingerMode,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
                 val BrightnessSlider: @Composable () -> Unit = {
                     Element(Elements.BrightnessSlider, modifier = modifier) {
                         BrightnessSlider(viewModel, layoutState)
@@ -780,6 +796,8 @@ constructor(
                     ) {
                         QuickQuickSettingsLayout(
                             brightness = BrightnessSlider,
+                            volume = VolumeSlider,
+                            volumeAtTop = volumeSettings.sliderAtTop,
                             tiles = Tiles,
                             media = Media,
                             mediaInRow = viewModel.qqsMediaInRow,
@@ -844,6 +862,18 @@ constructor(
                         Spacer(
                             modifier = Modifier.height { qqsPadding + qsExtraPadding.roundToPx() }
                         )
+                        val volumeSettings = rememberQsVolumeSettings()
+                        val VolumeSlider: @Composable () -> Unit = {
+                            if (volumeSettings.volumeMode != VOLUME_SLIDER_MODE_NEVER) {
+                                QsVolumeSliderRow(
+                                    viewModel = viewModel.volumeSliderViewModel,
+                                    ringerMode = viewModel.ringerMode,
+                                    onRingerModeClicked = viewModel::onRingerModeClicked,
+                                    showRingerMode = volumeSettings.showRingerMode,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
                         val BrightnessSlider: @Composable () -> Unit = {
                             Element(Elements.BrightnessSlider, modifier = modifier) {
                                 BrightnessSlider(viewModel, layoutState)
@@ -908,6 +938,8 @@ constructor(
                                     } else {
                                         {}
                                     },
+                                volume = VolumeSlider,
+                                volumeAtTop = volumeSettings.sliderAtTop,
                                 tiles = TileGrid,
                                 media = Media,
                                 mediaInRow = viewModel.qsMediaInRow,
@@ -1441,6 +1473,8 @@ private fun ContentScope.MediaObject(
 @VisibleForTesting
 fun QuickQuickSettingsLayout(
     brightness: @Composable () -> Unit,
+    volume: @Composable () -> Unit = {},
+    volumeAtTop: Boolean = false,
     tiles: @Composable () -> Unit,
     media: @Composable () -> Unit,
     mediaInRow: Boolean,
@@ -1452,6 +1486,9 @@ fun QuickQuickSettingsLayout(
     Column(verticalArrangement = spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical))) {
         if (showSlider == 2 && sliderAtTop) {
             brightness()
+        }
+        if (volumeAtTop) {
+            volume()
         }
 
         if (mediaInRow) {
@@ -1467,6 +1504,9 @@ fun QuickQuickSettingsLayout(
             media()
         }
 
+        if (!volumeAtTop) {
+            volume()
+        }
         if (showSlider == 2 && !sliderAtTop) {
             brightness()
         }
@@ -1478,6 +1518,8 @@ fun QuickQuickSettingsLayout(
 @VisibleForTesting
 fun QuickSettingsLayout(
     brightness: @Composable () -> Unit,
+    volume: @Composable () -> Unit = {},
+    volumeAtTop: Boolean = false,
     tiles: @Composable () -> Unit,
     media: @Composable () -> Unit,
     mediaInRow: Boolean,
@@ -1493,6 +1535,9 @@ fun QuickSettingsLayout(
         if (showSlider != 0 && sliderAtTop) {
             brightness()
         }
+        if (volumeAtTop) {
+            volume()
+        }
 
         if (mediaInRow) {
             Row(
@@ -1502,10 +1547,16 @@ fun QuickSettingsLayout(
                 Box(modifier = Modifier.weight(1f)) { tiles() }
                 Box(modifier = Modifier.weight(1f)) { media() }
             }
+            if (!volumeAtTop) {
+                volume()
+            }
         } else {
             tiles()
             if (showSlider != 0 && !sliderAtTop) {
                 brightness()
+            }
+            if (!volumeAtTop) {
+                volume()
             }
             media()
         }
