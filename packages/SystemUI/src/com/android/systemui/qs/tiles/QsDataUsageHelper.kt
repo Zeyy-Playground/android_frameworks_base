@@ -60,6 +60,8 @@ class QsDataUsageHelper(
         const val REFRESH_INTERVAL_MS = 30_000L
         const val DEFAULT_SHOW_DATA_USAGE = 1
         const val DEFAULT_CYCLE = DataUsageController.DATA_USAGE_CYCLE_1_DAY
+        const val KEY_SHOW_DATA_USAGE = "qs_show_data_usage_tile"
+        const val KEY_DATA_USAGE_CYCLE = "qs_data_usage_cycle"
     }
 
     private val dataController = DataUsageController(context)
@@ -114,13 +116,13 @@ class QsDataUsageHelper(
             }
         }
         context.contentResolver.registerContentObserver(
-            Settings.System.getUriFor(Settings.System.QS_SHOW_DATA_USAGE_TILE),
+            Settings.System.getUriFor(KEY_SHOW_DATA_USAGE),
             false,
             observer,
             UserHandle.USER_ALL,
         )
         context.contentResolver.registerContentObserver(
-            Settings.System.getUriFor(Settings.System.QS_DATA_USAGE_CYCLE),
+            Settings.System.getUriFor(KEY_DATA_USAGE_CYCLE),
             false,
             observer,
             UserHandle.USER_ALL,
@@ -157,13 +159,13 @@ class QsDataUsageHelper(
         val cr = context.contentResolver
         showDataUsage = Settings.System.getIntForUser(
             cr,
-            Settings.System.QS_SHOW_DATA_USAGE_TILE,
+            KEY_SHOW_DATA_USAGE,
             DEFAULT_SHOW_DATA_USAGE,
             UserHandle.USER_CURRENT,
         ) != 0
         cycle = Settings.System.getIntForUser(
             cr,
-            Settings.System.QS_DATA_USAGE_CYCLE,
+            KEY_DATA_USAGE_CYCLE,
             DEFAULT_CYCLE,
             UserHandle.USER_CURRENT,
         )
