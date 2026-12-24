@@ -58,6 +58,7 @@ public final class PixelPropsUtils {
 
     private static final String PACKAGE_ARCORE = "com.google.ar.core";
     private static final String PACKAGE_GMS = "com.google.android.gms";
+    private static final String PACKAGE_GSA = "com.google.android.googlequicksearchbox";
     private static final String PACKAGE_PHOTOS = "com.google.android.apps.photos";
     private static final String PACKAGE_SI = "com.google.android.settings.intelligence";
 
@@ -222,10 +223,12 @@ public final class PixelPropsUtils {
 
         final Set<String> ppTargets = sPpTargets != null
                 ? sPpTargets : PixelDeviceRepository.DEFAULT_PP_TARGETS;
+        final boolean isAlwaysSpoofed = PACKAGE_GSA.equals(packageName);
+
         if (!sIsExcluded
-                && ppTargets.contains(packageName)
                 && !sIsMainlineDevice
-                && sPixelPropsSpoofEnabled) {
+                && (isAlwaysSpoofed
+                        || (sPixelPropsSpoofEnabled && ppTargets.contains(packageName)))) {
             applyPixelProfile(context, packageName, ppTargets);
         }
 
