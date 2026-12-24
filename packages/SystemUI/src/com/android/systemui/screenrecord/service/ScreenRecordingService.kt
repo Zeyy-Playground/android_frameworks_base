@@ -25,6 +25,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.Process
+import android.os.RemoteException
 import android.util.Log
 import android.widget.Toast
 import androidx.annotation.StringRes
@@ -152,7 +153,7 @@ open class ScreenRecordingService : ComponentService() {
 
     private suspend fun RecordingContext.saveRecording(uri: Uri) {
         try {
-            callback?.onSavingRecording(uri, notificationId)
+            callCallback { onSavingRecording(uri, notificationId) }
             Log.d(tag, "Saving screen recording")
             notificationInteractor.notifyProcessing(
                 notificationId = notificationId,
@@ -161,8 +162,10 @@ open class ScreenRecordingService : ComponentService() {
 
             val savedRecording: SavedRecording =
                 withContext(backgroundContext) {
-                    recorder.save(uri).apply {
-                        callback?.onRecordingSaved(uri, thumbnail, notificationId)
+                    recorder.save(uri).also { saved ->
+                        callCallback {
+                            onRecordingSaved(uri, saved.thumbnail, notificationId)
+                        }
                     }
                 }
             onRecordingSaved(this, savedRecording)
@@ -202,8 +205,25 @@ open class ScreenRecordingService : ComponentService() {
         }
     }
 
+    private fun callCallback(action: IScreenRecordingServiceCallback.() -> Unit) {
+        val serviceCallback = callback ?: return
+        invokeCallback(serviceCallback, action)
+    }
+
     private fun launchCallbackAction(action: IScreenRecordingServiceCallback.() -> Unit) {
-        callback?.let { coroutineScope.launch(backgroundContext) { it.action() } }
+        val serviceCallback = callback ?: return
+        coroutineScope.launch(backgroundContext) { invokeCallback(serviceCallback, action) }
+    }
+
+    private fun invokeCallback(
+        serviceCallback: IScreenRecordingServiceCallback,
+        action: IScreenRecordingServiceCallback.() -> Unit,
+    ) {
+        try {
+            serviceCallback.action()
+        } catch (e: RemoteException) {
+            Log.w(tag, "Failed to invoke screen recording callback", e)
+        }
     }
 
     private inner class BinderInterface : IScreenRecordingService.Stub() {
