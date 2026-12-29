@@ -8270,6 +8270,11 @@ final class ActivityRecord extends WindowToken {
                 .orElseGet(() -> scmPolicy.getAppSizeCompatBoundsIfAvailable(superBounds));
     }
 
+    private boolean isInDensityScaledRootTask() {
+        final Task rootTask = getRootTask();
+        return rootTask != null && rootTask.isDensityScaledOrganizedRootTask();
+    }
+
     @Override
     public boolean providesMaxBounds() {
         // System should always be able to access the DisplayArea bounds, so do not provide it with
@@ -8287,6 +8292,9 @@ final class ActivityRecord extends WindowToken {
         }
         // Always apply sandboxing to an app that should be explicitly included from the config.
         if (info.alwaysSandboxDisplayApis(getConstrainDisplayApisConfig())) {
+            return true;
+        }
+        if (isInDensityScaledRootTask()) {
             return true;
         }
         // Max bounds should be sandboxed when an activity should have mAppCompatDisplayInsets,
@@ -8674,8 +8682,9 @@ final class ActivityRecord extends WindowToken {
         if (shouldRelaunchLocked(changes, mTmpConfig)) {
             final boolean displayMayChange = mTmpConfig.windowConfiguration.getDisplayRotation()
                     != getWindowConfiguration().getDisplayRotation()
-                    || !mTmpConfig.windowConfiguration.getMaxBounds().equals(
-                            getWindowConfiguration().getMaxBounds());
+                    || (!isInDensityScaledRootTask()
+                            && !mTmpConfig.windowConfiguration.getMaxBounds().equals(
+                                    getWindowConfiguration().getMaxBounds()));
             final boolean isAppResizeOnly = !displayMayChange
                     && (changes & ~(CONFIG_SCREEN_SIZE | CONFIG_SMALLEST_SCREEN_SIZE
                             | CONFIG_ORIENTATION | CONFIG_SCREEN_LAYOUT)) == 0;
