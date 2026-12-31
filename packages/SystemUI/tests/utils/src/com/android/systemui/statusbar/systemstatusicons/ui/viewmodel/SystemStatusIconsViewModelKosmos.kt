@@ -31,6 +31,10 @@ import com.android.systemui.display.data.repository.display
 import com.android.systemui.display.data.repository.displayRepository
 import com.android.systemui.kosmos.Kosmos
 import com.android.systemui.kosmos.audio.audioManager
+import com.android.systemui.kosmos.backgroundScope
+import com.android.systemui.power.domain.interactor.powerInteractor
+import com.android.systemui.shared.settings.data.repository.secureSettingsRepository
+import com.android.systemui.statusbar.pipeline.icons.shared.NetworkTrafficBindableIcon
 import com.android.systemui.statusbar.systemstatusicons.domain.interactor.SystemStatusIconBlocklistInteractor
 import com.android.systemui.statusbar.getCommandQueueCallback
 import com.android.systemui.statusbar.pipeline.airplane.data.repository.airplaneModeRepository
@@ -105,6 +109,13 @@ val Kosmos.systemStatusIconsViewModelFactory by
                     vpnIconViewModelFactory = vpnIconViewModelFactory,
                     wifiIconViewModelFactory = wifiIconViewModelFactory,
                     zenModeIconViewModelFactory = zenModeIconViewModelFactory,
+                    networkTraffic =
+                        NetworkTrafficBindableIcon(
+                            settings = secureSettingsRepository,
+                            connectivity = connectivityRepository,
+                            power = powerInteractor,
+                            backgroundScope = backgroundScope,
+                        ),
                 )
         }
     }

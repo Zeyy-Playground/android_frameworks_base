@@ -11836,6 +11836,22 @@ public final class Settings {
         @android.provider.Settings.Readable
         public static final String DUAL_SHADE = "dual_shade";
 
+        /**
+         * Controls the network traffic indicator. Zero disables the indicator. Legacy
+         * direction modes 1-3 all enable it.
+         * @hide
+         */
+        @android.provider.Settings.Readable
+        public static final String NETWORK_TRAFFIC_MODE = "network_traffic_mode";
+
+        /**
+         * Whether to hide the network traffic indicator when both upload and download speeds
+         * are below 1 KB/s.
+         * @hide
+         */
+        @android.provider.Settings.Readable
+        public static final String NETWORK_TRAFFIC_AUTOHIDE = "network_traffic_autohide";
+
        /**
          * 1 if it is allowed to remove the primary GAIA account. 0 by default.
          * @hide

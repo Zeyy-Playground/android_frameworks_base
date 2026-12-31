@@ -19,19 +19,25 @@ package com.android.systemui.statusbar.systemstatusicons.ui.compose
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.os.UserHandle
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.android.internal.statusbar.StatusBarIcon
 import com.android.systemui.common.shared.model.ContentDescription
 import com.android.systemui.common.shared.model.Icon as IconModel
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.lifecycle.rememberViewModel
+import com.android.systemui.res.R
 import com.android.systemui.statusbar.icons.ui.compose.EllipsizingRow
+import com.android.systemui.statusbar.pipeline.icons.shared.createNetworkTrafficLabel
 import com.android.systemui.statusbar.systemstatusicons.domain.interactor.SystemStatusIconBlocklistInteractor
 import com.android.systemui.statusbar.pipeline.mobile.ui.compose.MobileIcons
 import com.android.systemui.statusbar.pipeline.wifi.ui.compose.WifiIcon
@@ -74,6 +80,23 @@ fun SystemStatusIcons(
                         is SystemStatusIconViewModel.Wifi -> {
                             item(key = iconViewModel.slotName) { WifiIcon(iconViewModel) }
                         }
+                        is SystemStatusIconViewModel.NetworkTraffic ->
+                            item(key = iconViewModel.slotName) {
+                                AndroidView(
+                                    factory = ::createNetworkTrafficLabel,
+                                    modifier =
+                                        Modifier.size(
+                                            dimensionResource(R.dimen.network_traffic_width),
+                                            dimensionResource(
+                                                R.dimen.status_bar_icon_container_height
+                                            ),
+                                        ),
+                                    update = {
+                                        it.text = iconViewModel.label
+                                        it.setTextColor(tint.toArgb())
+                                    },
+                                )
+                            }
 
                         is SystemStatusIconViewModel.MobileIcons -> {
                             item(key = iconViewModel.slotName) {

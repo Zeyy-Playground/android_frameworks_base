@@ -18,6 +18,7 @@ package com.android.systemui.statusbar.systemstatusicons.ui.viewmodel
 
 import android.content.Context
 import com.android.systemui.lifecycle.HydratedActivatable
+import com.android.systemui.statusbar.pipeline.icons.shared.NetworkTrafficBindableIcon
 import com.android.systemui.statusbar.systemstatusicons.SystemStatusIconsInCompose
 import com.android.systemui.statusbar.systemstatusicons.airplane.ui.viewmodel.AirplaneModeIconViewModel
 import com.android.systemui.statusbar.systemstatusicons.alarm.ui.viewmodel.NextAlarmIconViewModel
@@ -90,6 +91,7 @@ constructor(
     vpnIconViewModelFactory: VpnIconViewModel.Factory,
     wifiIconViewModelFactory: WifiIconViewModel.Factory,
     zenModeIconViewModelFactory: ZenModeIconViewModel.Factory,
+    networkTraffic: NetworkTrafficBindableIcon,
 ) : HydratedActivatable(), SystemStatusIconsViewModel {
 
     init {
@@ -117,6 +119,12 @@ constructor(
     private val vpnIcon by lazy { vpnIconViewModelFactory.create(context) }
     private val wifiIcon by lazy { wifiIconViewModelFactory.create(context) }
     private val zenModeIcon by lazy { zenModeIconViewModelFactory.create(context) }
+    private val networkTrafficIcon by lazy {
+        SystemStatusIconViewModel.NetworkTraffic(
+            networkTraffic.slot,
+            networkTraffic.speed.hydratedStateOf(traceName = "networkTraffic"),
+        )
+    }
 
     private val externalIconViewModels: Flow<List<SystemStatusIconViewModel.External>> =
         externalSystemStatusIconInteractor.icons.map { icons ->
@@ -131,6 +139,7 @@ constructor(
 
     private val unOrderedIconViewModels: List<SystemStatusIconViewModel> by lazy {
         listOf(
+            networkTrafficIcon,
             airplaneModeIcon,
             bluetoothIcon,
             connectedDisplayIcon,
