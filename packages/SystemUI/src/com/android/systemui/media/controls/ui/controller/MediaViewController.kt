@@ -23,6 +23,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Typeface
 import android.text.TextUtils
+import android.util.TypedValue
 import android.view.View
 import android.view.animation.Interpolator
 import android.widget.TextView
@@ -73,6 +74,8 @@ constructor(
 
     companion object {
         @JvmField val GUTS_ANIMATION_DURATION = 234L
+        private const val QS_TITLE_TEXT_SIZE_SP = 14f
+        private const val QS_ARTIST_TEXT_SIZE_SP = 12f
     }
 
     /** A listener when the current dimensions of the player change */
@@ -155,8 +158,11 @@ constructor(
      * @param listening True when player should be active. Otherwise, false.
      */
     fun setListening(listening: Boolean) {
-        if (!SceneContainerFlag.isEnabled) return
-        seekBarViewModel.listening = listening
+        isListening = listening
+        if (SceneContainerFlag.isEnabled) {
+            seekBarViewModel.listening = listening
+        }
+        updateQsPlayerTitleSelection()
     }
 
     /** A callback for config changes */
@@ -252,9 +258,16 @@ constructor(
     private var isQsMediaPlayerEnabled: Boolean =
         mediaPlayerSettingsReader.current.qsMediaPlayerEnabled
 
+    private var isListening: Boolean = true
     private var isQsPlayerViewOverridesApplied: Boolean = false
     private var savedTitleEllipsize: TextUtils.TruncateAt? = null
     private var savedArtistEllipsize: TextUtils.TruncateAt? = null
+    private var savedTitleTextSize: Float = 0f
+    private var savedArtistTextSize: Float = 0f
+    private var savedTitleHorizontalFadingEdgeEnabled: Boolean = false
+    private var savedTitleMarqueeRepeatLimit: Int = 0
+    private var savedTitleSingleLine: Boolean = false
+    private var savedTitleSelected: Boolean = false
 
     init {
         setUpListenersAndCallbacks()
@@ -339,34 +352,83 @@ constructor(
             else -> expandedLayout
         }
 
-    /** Hide the output switcher label and ellipsize metadata only in the compact QS layout. */
+    /** Hide the output switcher label and apply compact QS text styling only in QS player mode. */
     private fun applyQsPlayerViewOverrides(enabled: Boolean) {
         val layout = transitionLayout ?: return
         val seamlessText = layout.findViewById<TextView>(R.id.media_seamless_text)
+        val titleText = layout.findViewById<TextView>(R.id.header_title)
+        val artistText = layout.findViewById<TextView>(R.id.header_artist)
         if (enabled) {
-            val titleText = layout.findViewById<TextView>(R.id.header_title)
-            val artistText = layout.findViewById<TextView>(R.id.header_artist)
             if (!isQsPlayerViewOverridesApplied) {
                 savedTitleEllipsize = titleText?.ellipsize
                 savedArtistEllipsize = artistText?.ellipsize
+                savedTitleTextSize = titleText?.textSize ?: 0f
+                savedArtistTextSize = artistText?.textSize ?: 0f
+                savedTitleHorizontalFadingEdgeEnabled =
+                    titleText?.isHorizontalFadingEdgeEnabled ?: false
+                savedTitleMarqueeRepeatLimit = titleText?.marqueeRepeatLimit ?: 0
+                savedTitleSingleLine = titleText?.isSingleLine ?: false
+                savedTitleSelected = titleText?.isSelected ?: false
                 isQsPlayerViewOverridesApplied = true
             }
             seamlessText?.visibility = View.GONE
-            titleText?.ellipsize = TextUtils.TruncateAt.END
-            artistText?.ellipsize = TextUtils.TruncateAt.END
+            titleText?.let { title ->
+                if (!title.isSingleLine) {
+                    title.isSingleLine = true
+                }
+                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, QS_TITLE_TEXT_SIZE_SP)
+                title.ellipsize = TextUtils.TruncateAt.MARQUEE
+                title.marqueeRepeatLimit = -1
+                title.isHorizontalFadingEdgeEnabled = true
+                title.isSelected = isListening
+            }
+            artistText?.let { artist ->
+                artist.setTextSize(TypedValue.COMPLEX_UNIT_SP, QS_ARTIST_TEXT_SIZE_SP)
+                artist.ellipsize = TextUtils.TruncateAt.END
+            }
         } else if (isQsPlayerViewOverridesApplied) {
+            // Stop any running marquee while the title still has MARQUEE ellipsizing so TextView
+            // tears it down, then restore every overridden property.
+            titleText?.let { title ->
+                if (title.isSelected) {
+                    title.isSelected = false
+                }
+                title.ellipsize = savedTitleEllipsize
+                if (title.isSingleLine != savedTitleSingleLine) {
+                    title.isSingleLine = savedTitleSingleLine
+                }
+                title.marqueeRepeatLimit = savedTitleMarqueeRepeatLimit
+                title.isHorizontalFadingEdgeEnabled = savedTitleHorizontalFadingEdgeEnabled
+                title.setTextSize(TypedValue.COMPLEX_UNIT_PX, savedTitleTextSize)
+                title.isSelected = savedTitleSelected
+            }
+            artistText?.let { artist ->
+                artist.ellipsize = savedArtistEllipsize
+                artist.setTextSize(TypedValue.COMPLEX_UNIT_PX, savedArtistTextSize)
+            }
             // The device suggestion hides the output switcher label while it is active. Keep that
             // state when leaving the compact QS layout instead of always restoring VISIBLE.
             val suggestionButton = layout.findViewById<View>(R.id.device_suggestion_button)
             val suggestionActive =
                 suggestionButton != null && suggestionButton.visibility == View.VISIBLE
             seamlessText?.visibility = if (suggestionActive) View.GONE else View.VISIBLE
-            layout.findViewById<TextView>(R.id.header_title)?.ellipsize = savedTitleEllipsize
-            layout.findViewById<TextView>(R.id.header_artist)?.ellipsize = savedArtistEllipsize
             savedTitleEllipsize = null
             savedArtistEllipsize = null
+            savedTitleTextSize = 0f
+            savedArtistTextSize = 0f
+            savedTitleHorizontalFadingEdgeEnabled = false
+            savedTitleMarqueeRepeatLimit = 0
+            savedTitleSingleLine = false
+            savedTitleSelected = false
             isQsPlayerViewOverridesApplied = false
         }
+    }
+
+    /** Start or stop the QS title marquee based on whether the player is listening/visible. */
+    private fun updateQsPlayerTitleSelection() {
+        if (!isQsPlayerViewOverridesApplied) return
+        val layout = transitionLayout ?: return
+        layout.findViewById<TextView>(R.id.header_title)?.isSelected = isListening
     }
 
     /** Set the height of UMO background constraints. */
@@ -618,6 +680,12 @@ constructor(
             isQsPlayerViewOverridesApplied = false
             savedTitleEllipsize = null
             savedArtistEllipsize = null
+            savedTitleTextSize = 0f
+            savedArtistTextSize = 0f
+            savedTitleHorizontalFadingEdgeEnabled = false
+            savedTitleMarqueeRepeatLimit = 0
+            savedTitleSingleLine = false
+            savedTitleSelected = false
             loadLayoutConstraints()
             logger.logMediaLocation("attach", currentStartLocation, currentEndLocation)
             this.transitionLayout = transitionLayout
