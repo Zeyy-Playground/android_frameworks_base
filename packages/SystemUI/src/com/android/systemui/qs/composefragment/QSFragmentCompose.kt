@@ -156,6 +156,7 @@ import com.android.systemui.qs.ui.composable.QuickSettingsShade.systemGestureExc
 import com.android.systemui.qs.ui.composable.QuickSettingsTheme
 import com.android.systemui.qs.ui.composable.VOLUME_SLIDER_MODE_ALWAYS
 import com.android.systemui.qs.ui.composable.VOLUME_SLIDER_MODE_NEVER
+import com.android.systemui.qs.ui.composable.rememberQsMediaPlayerSettings
 import com.android.systemui.qs.ui.composable.rememberQsVolumeSettings
 import com.android.systemui.res.R
 import com.android.systemui.shade.ShadeDisplayAware
@@ -693,6 +694,8 @@ constructor(
         val squishiness by
             viewModel.quickQuickSettingsViewModel.squishinessViewModel.squishiness
                 .collectAsStateWithLifecycle()
+        val qsMediaPlayerEnabled = rememberQsMediaPlayerSettings().qsMediaPlayerEnabled
+        RememberMediaHostFillParentHeight(viewModel.qqsMediaHost, qsMediaPlayerEnabled)
 
         Column(modifier = modifier.sysuiResTag(ResIdTags.quickQsPanel)) {
             Box(
@@ -734,35 +737,56 @@ constructor(
                             }
                         }
                         .let { state -> { state.value } }
-                val Tiles =
-                    @Composable {
-                        QuickQuickSettings(
-                            viewModel = viewModel.quickQuickSettingsViewModel,
-                            listening = isListening,
+                val Media: @Composable (Modifier) -> Unit = { mediaModifier ->
+                    if (viewModel.qqsMediaVisible) {
+                        MediaObject(
+                            // In order to have stable constraints passed to the AndroidView
+                            // during expansion (available height changing due to squishiness),
+                            // We always allow the media here to be as tall as it wants.
+                            // (b/383085298)
+                            modifier = mediaModifier,
+                            mediaHost = viewModel.qqsMediaHost,
+                            mediaPresentationStyle =
+                                if (viewModel.qqsMediaInRow) {
+                                    MediaPresentationStyle.Compressed
+                                } else {
+                                    MediaPresentationStyle.Default
+                                },
+                            onSwipeToDismiss = viewModel::onMediaSwipeToDismiss,
+                            mediaViewModelFactory = viewModel.mediaViewModelFactory,
+                            behavior = viewModel.qqsMediaUiBehavior,
+                            visible = isListening,
+                            location = Media.Location.SHADE,
+                            expansion = { viewModel.expansionState.progress },
                         )
                     }
-                val Media =
+                }
+                val Tiles =
                     @Composable {
-                        if (viewModel.qqsMediaVisible) {
-                            MediaObject(
-                                // In order to have stable constraints passed to the AndroidView
-                                // during expansion (available height changing due to squishiness),
-                                // We always allow the media here to be as tall as it wants.
-                                // (b/383085298)
-                                modifier = Modifier.requiredHeightIn(max = Dp.Infinity),
-                                mediaHost = viewModel.qqsMediaHost,
-                                mediaPresentationStyle =
-                                    if (viewModel.qqsMediaInRow) {
-                                        MediaPresentationStyle.Compressed
-                                    } else {
-                                        MediaPresentationStyle.Default
-                                    },
-                                onSwipeToDismiss = viewModel::onMediaSwipeToDismiss,
-                                mediaViewModelFactory = viewModel.mediaViewModelFactory,
-                                behavior = viewModel.qqsMediaUiBehavior,
-                                visible = isListening,
-                                location = Media.Location.SHADE,
-                                expansion = { viewModel.expansionState.progress },
+                        if (qsMediaPlayerEnabled) {
+                            val sizedTiles =
+                                viewModel.quickQuickSettingsViewModel.tileViewModels
+                            val tiles = remember(sizedTiles) { sizedTiles.map { it.tile } }
+                            Box {
+                                GridAnchor()
+                                QsMediaPlayerTopBlock(
+                                    tiles = tiles,
+                                    largeTiles =
+                                        viewModel.quickQuickSettingsViewModel.largeTiles,
+                                    mediaVisible = viewModel.qqsMediaVisible,
+                                    media = { Media(Modifier.fillMaxSize()) },
+                                    tileHapticsViewModelFactory =
+                                        viewModel.quickQuickSettingsViewModel
+                                            .tileHapticsViewModelFactory,
+                                    squishiness = { squishiness },
+                                    listening = isListening,
+                                    detailsViewModel = null,
+                                )
+                            }
+                        } else {
+                            QuickQuickSettings(
+                                viewModel = viewModel.quickQuickSettingsViewModel,
+                                listening = isListening,
                             )
                         }
                     }
@@ -801,8 +825,13 @@ constructor(
                             volume = VolumeSlider,
                             volumeAtTop = volumeSettings.sliderAtTop,
                             tiles = Tiles,
-                            media = Media,
-                            mediaInRow = viewModel.qqsMediaInRow,
+                            media = {
+                                if (!qsMediaPlayerEnabled) {
+                                    Media(Modifier.requiredHeightIn(max = Dp.Infinity))
+                                }
+                            },
+                            mediaInRow =
+                                if (qsMediaPlayerEnabled) false else viewModel.qqsMediaInRow,
                         )
                     }
                 }
@@ -815,6 +844,8 @@ constructor(
     private fun ContentScope.QuickSettingsElement(modifier: Modifier = Modifier) {
         val qqsPadding = viewModel.qqsHeaderHeight
         val qsExtraPadding = dimensionResource(R.dimen.qs_panel_padding_top)
+        val qsMediaPlayerEnabled = rememberQsMediaPlayerSettings().qsMediaPlayerEnabled
+        RememberMediaHostFillParentHeight(viewModel.qsMediaHost, qsMediaPlayerEnabled)
         Column(
             modifier =
                 modifier.collapseExpandSemanticAction(
@@ -898,31 +929,72 @@ constructor(
                                     }
                                 }
                                 .let { state -> { state.value } }
-                        val TileGrid =
-                            @Composable {
-                                Box {
-                                    GridAnchor()
-
-                                    TileGrid(
-                                        viewModel = containerViewModel.tileGridViewModel,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        listening = isListening,
-                                    )
-                                }
+                        val Media: @Composable (Modifier) -> Unit = { mediaModifier ->
+                            if (viewModel.qsMediaVisible) {
+                                MediaObject(
+                                    modifier = mediaModifier,
+                                    mediaHost = viewModel.qsMediaHost,
+                                    mediaViewModelFactory = viewModel.mediaViewModelFactory,
+                                    mediaPresentationStyle = MediaPresentationStyle.Default,
+                                    onSwipeToDismiss = viewModel::onMediaSwipeToDismiss,
+                                    behavior = viewModel.qsMediaUiBehavior,
+                                    visible = isListening,
+                                    location = Media.Location.QS,
+                                    expansion = { viewModel.expansionState.progress },
+                                )
                             }
-                        val Media =
+                        }
+                        val Tiles =
                             @Composable {
-                                if (viewModel.qsMediaVisible) {
-                                    MediaObject(
-                                        mediaHost = viewModel.qsMediaHost,
-                                        mediaViewModelFactory = viewModel.mediaViewModelFactory,
-                                        mediaPresentationStyle = MediaPresentationStyle.Default,
-                                        onSwipeToDismiss = viewModel::onMediaSwipeToDismiss,
-                                        behavior = viewModel.qsMediaUiBehavior,
-                                        visible = isListening,
-                                        location = Media.Location.QS,
-                                        expansion = { viewModel.expansionState.progress },
-                                    )
+                                if (qsMediaPlayerEnabled) {
+                                    val squishiness by
+                                        viewModel.quickQuickSettingsViewModel.squishinessViewModel
+                                            .squishiness
+                                            .collectAsStateWithLifecycle()
+                                    Box {
+                                        GridAnchor()
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement =
+                                                spacedBy(
+                                                    dimensionResource(
+                                                        R.dimen.qs_tile_margin_vertical
+                                                    )
+                                                ),
+                                        ) {
+                                            QsMediaPlayerTopBlock(
+                                                tiles =
+                                                    containerViewModel.tileGridViewModel
+                                                        .tileViewModels,
+                                                largeTiles =
+                                                    viewModel.quickQuickSettingsViewModel.largeTiles,
+                                                mediaVisible = viewModel.qsMediaVisible,
+                                                media = { Media(Modifier.fillMaxSize()) },
+                                                tileHapticsViewModelFactory =
+                                                    viewModel.quickQuickSettingsViewModel
+                                                        .tileHapticsViewModelFactory,
+                                                squishiness = { squishiness },
+                                                listening = isListening,
+                                                detailsViewModel =
+                                                    containerViewModel.detailsViewModel,
+                                            )
+                                            QsMediaPlayerRemainingTiles(
+                                                viewModel = containerViewModel.tileGridViewModel,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                listening = isListening,
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Box {
+                                        GridAnchor()
+
+                                        TileGrid(
+                                            viewModel = containerViewModel.tileGridViewModel,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            listening = isListening,
+                                        )
+                                    }
                                 }
                             }
                         Box(
@@ -944,9 +1016,10 @@ constructor(
                                     },
                                 volume = VolumeSlider,
                                 volumeAtTop = volumeSettings.sliderAtTop,
-                                tiles = TileGrid,
-                                media = Media,
-                                mediaInRow = viewModel.qsMediaInRow,
+                                tiles = Tiles,
+                                media = { if (!qsMediaPlayerEnabled) Media(Modifier) },
+                                mediaInRow =
+                                    if (qsMediaPlayerEnabled) false else viewModel.qsMediaInRow,
                             )
                         }
                     }

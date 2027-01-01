@@ -46,10 +46,12 @@ constructor(
 ) : HydratedActivatable() {
 
     val columns by derivedStateOf {
-        if (mediaInRowInLandscapeViewModel?.shouldMediaShowInRow == true) {
-            columnsWithoutMedia / 2
-        } else {
-            columnsWithoutMedia
+        when {
+            mediaInRowInLandscapeViewModel?.isQsMediaPlayerLayout == true ->
+                minOf(columnsWithoutMedia, QS_MEDIA_PLAYER_COLUMNS)
+            mediaInRowInLandscapeViewModel?.shouldMediaShowInRow == true ->
+                columnsWithoutMedia / 2
+            else -> columnsWithoutMedia
         }
     }
 
@@ -87,5 +89,10 @@ constructor(
         fun create(mediaLocation: Int?, mediaUiBehavior: MediaUiBehavior?): QSColumnsViewModel
 
         fun createWithoutMediaTracking() = create(null, null)
+    }
+
+    private companion object {
+        // Two columns for the stacked tiles plus two columns for the media slot.
+        const val QS_MEDIA_PLAYER_COLUMNS = 4
     }
 }
