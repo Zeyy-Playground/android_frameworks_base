@@ -74,4 +74,7 @@
     <string name="screenrecord_longer_timeout_switch_summary">Batasi ukuran perekaman hingga 15 GB</string>
     <string name="screenrecord_hevc_switch_label">HEVC encoding</string>
     <string name="screenrecord_hevc_switch_summary">Gunakan HEVC encoder yang lebih efisien</string>
+
+    <!-- QS media player -->
+    <string name="quick_settings_media_player_no_media">Tidak ada media</string>
 </resources>
