@@ -16,6 +16,7 @@
 
 package com.android.systemui.qs.panels.ui.compose
 
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,6 +27,8 @@ import com.android.systemui.qs.panels.shared.model.SizedTile
 import com.android.systemui.qs.panels.shared.model.SizedTileImpl
 import com.android.systemui.qs.panels.ui.compose.selection.PlacementEvent
 import com.android.systemui.qs.panels.ui.model.GridCell
+import com.android.systemui.qs.panels.ui.model.QsMediaPlayerLockedGridCell
+import com.android.systemui.qs.panels.ui.model.SpacerGridCell
 import com.android.systemui.qs.panels.ui.model.TileGridCell
 import com.android.systemui.qs.panels.ui.model.toGridCells
 import com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel
@@ -40,6 +43,7 @@ class EditTileListState(
     initialLargeTiles: Set<TileSpec>,
     val columns: Int,
     val largeTilesSpan: Int,
+    val qsMediaPlayerEnabled: Boolean = false,
 ) : DragAndDropState {
     override var draggedCell by mutableStateOf<SizedTile<EditTileViewModel>?>(null)
         private set
@@ -134,6 +138,7 @@ class EditTileListState(
 
     override fun onTargeting(target: Int, insertAfter: Boolean) {
         val draggedTile = draggedCell ?: return
+        if (_tiles.getOrNull(target) is QsMediaPlayerLockedGridCell) return
 
         val fromIndex = indexOf(draggedTile.tile.tileSpec)
         if (fromIndex == target) {
@@ -217,18 +222,58 @@ class EditTileListState(
     }
 
     private fun List<EditTileViewModel>.toGridCells(largeTiles: Set<TileSpec>): List<GridCell> {
-        return map {
-                SizedTileImpl(it, if (largeTiles.contains(it.tileSpec)) largeTilesSpan else 1)
+        val sizedTiles =
+            map { SizedTileImpl(it, if (largeTiles.contains(it.tileSpec)) largeTilesSpan else 1) }
+        return if (qsMediaPlayerEnabled) {
+            sizedTiles.toQsMediaPlayerGridCells()
+        } else {
+            sizedTiles.toGridCells(columns)
+        }
+    }
+
+    /**
+     * Builds the edit grid used by the QS media player mode.
+     *
+     * The first two tiles are stacked on the left (each occupying a full row in the left half of
+     * the grid), while the right half of the first two rows reserves space for the locked media
+     * player box. Remaining tiles flow below that top block in the regular grid.
+     */
+    private fun List<SizedTile<EditTileViewModel>>.toQsMediaPlayerGridCells(): List<GridCell> {
+        val result = mutableListOf<GridCell>()
+        val lockedSpan = (columns / 2).coerceAtLeast(1)
+        val tileSpan = (columns - lockedSpan).coerceAtLeast(1)
+        for (row in 0 until 2) {
+            val sizedTile = getOrNull(row)
+            if (sizedTile != null) {
+                result.add(
+                    TileGridCell(
+                        tile = sizedTile.tile,
+                        row = row,
+                        width = sizedTile.width,
+                        span = GridItemSpan(tileSpan),
+                        column = 0,
+                    )
+                )
+            } else {
+                result.add(SpacerGridCell(row, GridItemSpan(tileSpan)))
             }
-            .toGridCells(columns)
+            result.add(QsMediaPlayerLockedGridCell(row = row, width = lockedSpan))
+        }
+        result.addAll(drop(2).toGridCells(columns, startingRow = 2))
+        return result
     }
 
     /** Regenerate the list of [GridCell] with their new potential rows */
     private fun regenerateGrid() {
-        _tiles.filterIsInstance<TileGridCell>().toGridCells(columns).let {
-            _tiles.clear()
-            _tiles.addAll(it)
-        }
+        val currentTiles = _tiles.filterIsInstance<TileGridCell>()
+        val regenerated =
+            if (qsMediaPlayerEnabled) {
+                currentTiles.toQsMediaPlayerGridCells()
+            } else {
+                currentTiles.toGridCells(columns)
+            }
+        _tiles.clear()
+        _tiles.addAll(regenerated)
     }
 
     /**
@@ -236,6 +281,10 @@ class EditTileListState(
      * cells before that untouched.
      */
     private fun regenerateGrid(fromIndex: Int) {
+        if (qsMediaPlayerEnabled) {
+            regenerateGrid()
+            return
+        }
         val fromRow = _tiles[fromIndex].row
         val (pre, post) = _tiles.partition { it.row < fromRow }
         post.filterIsInstance<TileGridCell>().toGridCells(columns, startingRow = fromRow).let {

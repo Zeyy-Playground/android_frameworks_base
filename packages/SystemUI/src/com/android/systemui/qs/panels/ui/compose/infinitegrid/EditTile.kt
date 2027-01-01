@@ -45,9 +45,11 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberScrollableState
 import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -69,6 +71,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
@@ -199,6 +202,7 @@ import com.android.systemui.qs.panels.ui.compose.selection.rememberResizingState
 import com.android.systemui.qs.panels.ui.compose.selection.rememberSelectionState
 import com.android.systemui.qs.panels.ui.compose.selection.selectableTile
 import com.android.systemui.qs.panels.ui.model.GridCell
+import com.android.systemui.qs.panels.ui.model.QsMediaPlayerLockedGridCell
 import com.android.systemui.qs.panels.ui.model.SpacerGridCell
 import com.android.systemui.qs.panels.ui.model.TileGridCell
 import com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel
@@ -615,34 +619,7 @@ private fun CurrentTilesGrid(
     val coroutineScope = rememberCoroutineScope()
 
     val primaryColor = MaterialTheme.colorScheme.primary
-    TileLazyGrid(
-        state = gridState,
-        columns = GridCells.Fixed(listState.columns),
-        contentPadding = PaddingValues(CurrentTilesGridPadding),
-        modifier =
-            Modifier.fillMaxWidth()
-                .height { totalHeight.roundToPx() }
-                .border(
-                    width = 2.dp,
-                    color = primaryColor,
-                    shape = RoundedCornerShape(GridBackgroundCornerRadius),
-                )
-                .dragAndDropTileList(gridState, { gridContentOffset }, listState) { spec ->
-                    onEditAction(EditAction.SetTiles(currentListState.tileSpecs()))
-                    selectionState.select(spec)
-                }
-                .onGloballyPositioned { coordinates ->
-                    gridContentOffset = coordinates.positionInRoot()
-                }
-                .drawBehind {
-                    drawRoundRect(
-                        primaryColor,
-                        cornerRadius = CornerRadius(GridBackgroundCornerRadius.toPx()),
-                        alpha = .15f,
-                    )
-                }
-                .sysuiResTag(CURRENT_TILES_GRID_TEST_TAG),
-    ) {
+    val gridContent: LazyGridScope.() -> Unit = {
         EditTiles(
             listState = listState,
             selectionState = selectionState,
@@ -666,6 +643,90 @@ private fun CurrentTilesGrid(
                 }
             }
         }
+    }
+    val onDropTile: (TileSpec) -> Unit = { spec ->
+        onEditAction(EditAction.SetTiles(currentListState.tileSpecs()))
+        selectionState.select(spec)
+    }
+    if (listState.qsMediaPlayerEnabled) {
+        BoxWithConstraints(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .height { totalHeight.roundToPx() }
+                    .border(
+                        width = 2.dp,
+                        color = primaryColor,
+                        shape = RoundedCornerShape(GridBackgroundCornerRadius),
+                    )
+                    .drawBehind {
+                        drawRoundRect(
+                            primaryColor,
+                            cornerRadius = CornerRadius(GridBackgroundCornerRadius.toPx()),
+                            alpha = .15f,
+                        )
+                    }
+        ) {
+            val columns = listState.columns
+            val spacing = TileArrangementPadding
+            val innerWidth = maxWidth - CurrentTilesGridPadding * 2
+            val columnWidth = (innerWidth - spacing * (columns - 1)) / columns
+            val lockedSpan = (columns / 2).coerceAtLeast(1)
+            val lockedWidth = columnWidth * lockedSpan + spacing * (lockedSpan - 1)
+            val lockedHeight = TileHeight * 2 + spacing
+
+            TileLazyGrid(
+                state = gridState,
+                columns = GridCells.Fixed(columns),
+                contentPadding = PaddingValues(CurrentTilesGridPadding),
+                modifier =
+                    Modifier.fillMaxSize()
+                        .dragAndDropTileList(gridState, { gridContentOffset }, listState) { spec ->
+                            onDropTile(spec)
+                        }
+                        .onGloballyPositioned { coordinates ->
+                            gridContentOffset = coordinates.positionInRoot()
+                        }
+                        .sysuiResTag(CURRENT_TILES_GRID_TEST_TAG),
+                content = gridContent,
+            )
+
+            QsMediaPlayerLockedBox(
+                modifier =
+                    Modifier.align(Alignment.TopEnd)
+                        .padding(top = CurrentTilesGridPadding, end = CurrentTilesGridPadding)
+                        .width(lockedWidth)
+                        .height(lockedHeight)
+            )
+        }
+    } else {
+        TileLazyGrid(
+            state = gridState,
+            columns = GridCells.Fixed(listState.columns),
+            contentPadding = PaddingValues(CurrentTilesGridPadding),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .height { totalHeight.roundToPx() }
+                    .border(
+                        width = 2.dp,
+                        color = primaryColor,
+                        shape = RoundedCornerShape(GridBackgroundCornerRadius),
+                    )
+                    .dragAndDropTileList(gridState, { gridContentOffset }, listState) { spec ->
+                        onDropTile(spec)
+                    }
+                    .onGloballyPositioned { coordinates ->
+                        gridContentOffset = coordinates.positionInRoot()
+                    }
+                    .drawBehind {
+                        drawRoundRect(
+                            primaryColor,
+                            cornerRadius = CornerRadius(GridBackgroundCornerRadius.toPx()),
+                            alpha = .15f,
+                        )
+                    }
+                    .sysuiResTag(CURRENT_TILES_GRID_TEST_TAG),
+            content = gridContent,
+        )
     }
 }
 
@@ -834,7 +895,11 @@ private fun gridHeight(rows: Int, tileHeight: Dp, tilePadding: Dp, gridPadding: 
 }
 
 private fun GridCell.key(index: Int): Any {
-    return if (this is TileGridCell) key else index
+    return when (this) {
+        is TileGridCell -> key
+        is QsMediaPlayerLockedGridCell -> key
+        is SpacerGridCell -> index
+    }
 }
 
 /**
@@ -893,6 +958,8 @@ fun LazyGridScope.EditTiles(
                         detectTapGestures(onTap = { selectionState.onTap(index) })
                     }
                 )
+            is QsMediaPlayerLockedGridCell ->
+                Box(Modifier.height(TileHeight).fillMaxWidth())
         }
     }
 }
@@ -946,12 +1013,13 @@ private fun LazyGridItemScope.TileGridCell(
     var anchorsData: QSDragAnchorsData? by remember { mutableStateOf(null) }
 
     val scope = rememberCoroutineScope()
+    val effectiveLargeSpan = if (cell.span.span != cell.width) cell.span.span else largeTilesSpan
     LaunchedEffect(resizingState.isDragActive, anchorsData, scope) {
         anchorsData?.let {
             // Avoid changing anchors during drag gestures as this will snap the drag handle to the
             // closest anchor
             if (!resizingState.isDragActive) {
-                resizingState.updateAnchors(it, largeTilesSpan, tilePadding)
+                resizingState.updateAnchors(it, effectiveLargeSpan, tilePadding)
 
                 // Launching the animation in a separate scope to avoid cancelling ongoing
                 // animations
@@ -965,7 +1033,15 @@ private fun LazyGridItemScope.TileGridCell(
             .map { layoutInfo ->
                 layoutInfo.visibleItemsInfo
                     .find { it.key == cell.key }
-                    ?.let { QSDragAnchorsData(it.span == 1, it.size.width) }
+                    ?.let { item ->
+                        val logicalWidth =
+                            if (cell.isIcon && item.span > 1) {
+                                (item.size.width - (item.span - 1) * tilePadding) / item.span
+                            } else {
+                                item.size.width
+                            }
+                        QSDragAnchorsData(cell.isIcon, logicalWidth)
+                    }
             }
             .filterNotNull()
             .distinctUntilChanged()
@@ -1269,6 +1345,37 @@ private fun BoxScope.AppIconText(
 private fun SpacerGridCell(modifier: Modifier = Modifier) {
     // By default, spacers are invisible and exist purely to catch drag movements
     Box(modifier.height(TileHeight).fillMaxWidth())
+}
+
+@Composable
+private fun QsMediaPlayerLockedBox(modifier: Modifier = Modifier) {
+    val label = stringResource(id = R.string.quick_settings_media_player_title)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(CommonTileDefaults.ActiveTileCornerRadius))
+                .background(LocalAndroidColorScheme.current.surfaceEffect1)
+                .clearAndSetSemantics { contentDescription = label },
+    ) {
+        Icon(
+            painter = painterResource(id = R.drawable.ic_lock_locked),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp),
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
+    }
 }
 
 @Composable
