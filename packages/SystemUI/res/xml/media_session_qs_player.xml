@@ -114,7 +114,7 @@
     <!-- Bottom row: previous / play-pause / next centered and balanced. -->
     <Constraint
         android:id="@+id/actionPlayPause"
-        android:layout_width="48dp"
+        android:layout_width="64dp"
         android:layout_height="48dp"
         android:layout_marginStart="0dp"
         android:layout_marginEnd="0dp"
@@ -129,7 +129,7 @@
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:layout_marginLeft="0dp"
-        android:layout_marginRight="8dp"
+        android:layout_marginRight="4dp"
         android:layout_marginTop="0dp"
         android:layout_marginBottom="0dp"
         android:visibility="gone"
@@ -141,7 +141,7 @@
         android:id="@+id/actionNext"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:layout_marginLeft="8dp"
+        android:layout_marginLeft="4dp"
         android:layout_marginRight="0dp"
         android:layout_marginTop="0dp"
         android:layout_marginBottom="0dp"
