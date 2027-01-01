@@ -1013,7 +1013,12 @@ private fun LazyGridItemScope.TileGridCell(
     var anchorsData: QSDragAnchorsData? by remember { mutableStateOf(null) }
 
     val scope = rememberCoroutineScope()
-    val effectiveLargeSpan = if (cell.span.span != cell.width) cell.span.span else largeTilesSpan
+    val effectiveLargeSpan =
+        if (cell.span.currentLineSpan != cell.width) {
+            cell.span.currentLineSpan
+        } else {
+            largeTilesSpan
+        }
     LaunchedEffect(resizingState.isDragActive, anchorsData, scope) {
         anchorsData?.let {
             // Avoid changing anchors during drag gestures as this will snap the drag handle to the
