@@ -363,6 +363,7 @@ public class MediaControlPanel {
      */
     public void setListening(boolean listening) {
         mSeekBarViewModel.setListening(listening);
+        mMediaViewController.setListening(listening);
     }
 
     @VisibleForTesting
