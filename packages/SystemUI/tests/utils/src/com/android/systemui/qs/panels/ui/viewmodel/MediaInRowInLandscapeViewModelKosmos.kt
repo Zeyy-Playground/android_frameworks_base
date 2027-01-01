@@ -29,6 +29,7 @@ import com.android.systemui.media.remedia.ui.compose.MediaUiBehavior
 import com.android.systemui.qs.composefragment.dagger.usingMediaInComposeFragment
 import com.android.systemui.res.R
 import com.android.systemui.shade.domain.interactor.shadeModeInteractor
+import com.android.systemui.shared.settings.data.repository.systemSettingsRepository
 
 val Kosmos.mediaInRowInLandscapeViewModelFactory by
     Kosmos.Fixture {
@@ -44,6 +45,7 @@ val Kosmos.mediaInRowInLandscapeViewModelFactory by
                     mediaHostStatesManager,
                     usingMediaInComposeFragment,
                     mediaCarouselInteractor,
+                    systemSettingsRepository,
                     inLocation,
                     mediaUiBehavior,
                 )

@@ -53,11 +53,14 @@ constructor(
     val columns: Int
         get() = qsColumnsViewModel.columns
 
-    private val largeTiles by iconTilesViewModel.largeTiles.hydratedStateOf()
+    val largeTiles by iconTilesViewModel.largeTiles.hydratedStateOf()
 
     private val rows: Int
         get() =
-            if (mediaInRowViewModel.shouldMediaShowInRow) {
+            if (
+                mediaInRowViewModel.shouldMediaShowInRow ||
+                    mediaInRowViewModel.isQsMediaPlayerLandscapeLayout
+            ) {
                 rowsWithoutMedia * 2
             } else {
                 rowsWithoutMedia

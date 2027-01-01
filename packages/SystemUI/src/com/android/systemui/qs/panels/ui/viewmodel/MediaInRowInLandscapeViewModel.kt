@@ -28,6 +28,8 @@ import com.android.systemui.media.remedia.shared.flag.MediaControlsInComposeFlag
 import com.android.systemui.media.remedia.ui.compose.MediaUiBehavior
 import com.android.systemui.media.remedia.ui.viewmodel.MediaCarouselVisibility
 import com.android.systemui.qs.composefragment.dagger.QSFragmentComposeModule
+import com.android.systemui.qs.ui.composable.KEY_QS_MEDIA_PLAYER_MODE
+import com.android.systemui.shared.settings.data.repository.SystemSettingsRepository
 import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.shade.domain.interactor.ShadeModeInteractor
 import com.android.systemui.shade.shared.model.ShadeMode
@@ -54,12 +56,41 @@ constructor(
     private val mediaHostStatesManager: MediaHostStatesManager,
     @Named(QSFragmentComposeModule.QS_USING_MEDIA_PLAYER) private val usingMedia: Boolean,
     mediaCarouselInteractor: MediaCarouselInteractor,
+    systemSettingsRepository: SystemSettingsRepository,
     @Assisted @MediaLocation private val inLocation: Int,
     @Assisted private val mediaUiBehavior: MediaUiBehavior,
 ) : HydratedActivatable(traceName = "MediaInRowInLandscapeViewModel - $inLocation") {
 
+    private val qsMediaPlayerEnabled: Boolean by
+        systemSettingsRepository
+            .intSetting(KEY_QS_MEDIA_PLAYER_MODE)
+            .map { it != 0 }
+            .hydratedStateOf(initialValue = false)
+
     val shouldMediaShowInRow: Boolean
-        get() = usingMedia && inSingleShade && isLandscapeAndLong && isMediaVisible
+        get() =
+            usingMedia &&
+                !qsMediaPlayerEnabled &&
+                inSingleShade &&
+                isLandscapeAndLong &&
+                isMediaVisible
+
+    /**
+     * Whether the QS media player layout is active. It reserves a two column wide media slot, so
+     * the grid is capped at four columns (two columns for the stacked tiles and two for media),
+     * even when there is no media to show. It applies to both single and split shade because the
+     * top block is rendered in both layouts.
+     */
+    val isQsMediaPlayerLayout: Boolean
+        get() = qsMediaPlayerEnabled
+
+    /**
+     * Whether the QS media player layout should use its compact landscape grid (twice the QQS
+     * rows), even when there is no media to show. The media slot stays reserved in that mode, so
+     * the grid must match its size in landscape as well.
+     */
+    val isQsMediaPlayerLandscapeLayout: Boolean
+        get() = isQsMediaPlayerLayout && isLandscapeAndLong
 
     private val inSingleShade: Boolean by
         shadeModeInteractor.shadeMode
