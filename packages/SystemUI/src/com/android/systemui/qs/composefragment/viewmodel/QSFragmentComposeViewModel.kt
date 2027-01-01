@@ -66,6 +66,7 @@ import com.android.systemui.qs.panels.domain.interactor.TileSquishinessInteracto
 import com.android.systemui.qs.panels.ui.viewmodel.InFirstPageViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.MediaInRowInLandscapeViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.QuickQuickSettingsViewModel
+import com.android.systemui.qs.ui.composable.KEY_QS_MEDIA_PLAYER_MODE
 import com.android.systemui.qs.ui.viewmodel.QuickSettingsContainerViewModel
 import com.android.systemui.res.R
 import com.android.systemui.scene.shared.model.Overlays
@@ -73,6 +74,7 @@ import com.android.systemui.shade.LargeScreenHeaderHelper
 import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.shade.domain.interactor.ShadeStatusBarComponentsInteractor
 import com.android.systemui.shade.transition.LargeScreenShadeInterpolator
+import com.android.systemui.shared.settings.data.repository.SystemSettingsRepository
 import com.android.systemui.statusbar.StatusBarState
 import com.android.systemui.statusbar.SysuiStatusBarStateController
 import com.android.systemui.statusbar.VibratorHelper
@@ -121,6 +123,7 @@ constructor(
     mediaInRowInLandscapeViewModelFactory: MediaInRowInLandscapeViewModel.Factory,
     @Named(MediaModule.QUICK_QS_PANEL) val qqsMediaHost: MediaHost,
     @Named(MediaModule.QS_PANEL) val qsMediaHost: MediaHost,
+    systemSettingsRepository: SystemSettingsRepository,
     @Named(QSFragmentComposeModule.QS_USING_MEDIA_PLAYER) private val usingMedia: Boolean,
     private val uiEventLogger: UiEventLogger,
     @Assisted private val lifecycleScope: LifecycleCoroutineScope,
@@ -181,6 +184,16 @@ constructor(
         mediaInRowInLandscapeViewModelFactory.create(LOCATION_QS, qsMediaUiBehavior)
 
     private val hydrator = Hydrator("QSFragmentComposeViewModel.hydrator", tableLogBuffer)
+
+    private val qsMediaPlayerEnabled by
+        hydrator.hydratedStateOf(
+            traceName = "qsMediaPlayerEnabled",
+            initialValue = false,
+            source =
+                systemSettingsRepository
+                    .intSetting(KEY_QS_MEDIA_PLAYER_MODE)
+                    .map { it != 0 },
+        )
 
     val footerActionsViewModel =
         footerActionsViewModelFactory.create(lifecycleScope).also {
@@ -547,6 +560,7 @@ constructor(
                 launch { hydrateQqsMediaExpansion() }
                 launch { hydrateMediaSquishiness() }
                 launch { hydrateMediaDisappearParameters() }
+                launch { hydrateQsMediaHostVisibility() }
             }
             launch { hydrator.activate() }
             launch { containerViewModel.activate() }
@@ -566,7 +580,7 @@ constructor(
         }
         qsMediaHost.apply {
             expansion = MediaHostState.EXPANDED
-            showsOnlyActiveMedia = false
+            showsOnlyActiveMedia = qsMediaPlayerEnabled
             init(LOCATION_QS)
         }
     }
@@ -591,6 +605,17 @@ constructor(
             }
             launch {
                 snapshotFlow { qsMediaInRow }.collect { qsMediaHost.applyDisappearParameters(it) }
+            }
+        }
+    }
+
+    private suspend fun hydrateQsMediaHostVisibility() {
+        snapshotFlow { qsMediaPlayerEnabled }.collect { showsOnlyActiveMedia ->
+            if (qsMediaHost.showsOnlyActiveMedia != showsOnlyActiveMedia) {
+                qsMediaHost.showsOnlyActiveMedia = showsOnlyActiveMedia
+                // Changing showsOnlyActiveMedia does not recompute visible by itself, so refresh
+                // the host state to keep qsMediaVisible in sync with the selected mode.
+                qsMediaHost.updateViewVisibility()
             }
         }
     }

@@ -41,6 +41,7 @@ import com.android.systemui.qs.ui.viewmodel.quickSettingsContainerViewModelFacto
 import com.android.systemui.shade.domain.interactor.shadeStatusBarComponentsInteractor
 import com.android.systemui.shade.largeScreenHeaderHelper
 import com.android.systemui.shade.transition.largeScreenShadeInterpolator
+import com.android.systemui.shared.settings.data.repository.systemSettingsRepository
 import com.android.systemui.statusbar.sysuiStatusBarStateController
 import com.android.systemui.volume.domain.interactor.audioVolumeInteractor
 import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.audioStreamSliderViewModelFactory
@@ -70,6 +71,7 @@ val Kosmos.qsFragmentComposeViewModelFactory by
                     mediaInRowInLandscapeViewModelFactory,
                     qqsMediaHost,
                     qsMediaHost,
+                    systemSettingsRepository,
                     usingMediaInComposeFragment,
                     uiEventLoggerFake,
                     lifecycleScope,
