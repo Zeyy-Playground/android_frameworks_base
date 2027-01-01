@@ -645,7 +645,11 @@ constructor(
     ): MeasurementOutput? =
         traceSection("MediaViewController#getMeasurementsForState") {
             // measurements should never factor in the squish fraction
-            val viewState = obtainViewStateAtLocation(hostState, location) ?: return null
+            val viewState = obtainViewStateAtLocation(hostState, location)
+            applyQsPlayerViewOverrides(isQsPlayerLayoutActive())
+            if (viewState == null) {
+                return null
+            }
             measurement.measuredWidth = viewState.measureWidth
             measurement.measuredHeight = viewState.measureHeight
             return measurement
@@ -822,6 +826,7 @@ constructor(
         MediaControlsInComposeFlag.assertInLegacyMode()
 
         val viewState = obtainViewStateAtLocation(mediaHostState, location)
+        applyQsPlayerViewOverrides(isQsPlayerLayoutActive())
         if (viewState != null) {
             // update the size of the viewstate for the location with the override
             updateViewStateSize(viewState, location, tmpState)

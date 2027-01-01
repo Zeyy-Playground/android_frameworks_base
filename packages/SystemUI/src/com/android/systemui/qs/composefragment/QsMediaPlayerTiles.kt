@@ -145,29 +145,24 @@ private fun ContentScope.QsMediaPlayerMediaSlot(
         modifier = modifier.height(slotHeight),
         contentAlignment = Alignment.Center,
     ) {
-        Element(Elements.QsMediaPlayerMedia, Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                if (mediaVisible) {
-                    media()
-                } else {
-                    Box(
-                        modifier =
-                            Modifier.fillMaxSize()
-                                .clip(
-                                    RoundedCornerShape(CommonTileDefaults.ActiveTileCornerRadius)
-                                )
-                                .background(LocalAndroidColorScheme.current.surfaceEffect1),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text =
-                                stringResource(R.string.quick_settings_media_player_no_media),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                    }
+        if (mediaVisible) {
+            media()
+        } else {
+            Element(Elements.QsMediaPlayerMedia, Modifier.fillMaxSize()) {
+                Box(
+                    modifier =
+                        Modifier.fillMaxSize()
+                            .clip(RoundedCornerShape(CommonTileDefaults.ActiveTileCornerRadius))
+                            .background(LocalAndroidColorScheme.current.surfaceEffect1),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.quick_settings_media_player_no_media),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
                 }
             }
         }
