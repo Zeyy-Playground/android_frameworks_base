@@ -77,4 +77,5 @@
 
     <!-- QS media player -->
     <string name="quick_settings_media_player_no_media">Tidak ada media</string>
+    <string name="quick_settings_media_player_title">Pemutar media</string>
 </resources>

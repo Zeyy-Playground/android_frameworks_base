@@ -147,4 +147,5 @@
 
     <!-- QS media player -->
     <string name="quick_settings_media_player_no_media">No media</string>
+    <string name="quick_settings_media_player_title">Media player</string>
 </resources>

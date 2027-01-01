@@ -50,6 +50,7 @@ import com.android.systemui.qs.panels.ui.viewmodel.TextFeedbackContentViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.TileViewModel
 import com.android.systemui.qs.pipeline.shared.TileSpec
 import com.android.systemui.qs.shared.ui.QuickSettings.Elements.toElementKey
+import com.android.systemui.qs.ui.composable.rememberQsMediaPlayerSettings
 import com.android.systemui.res.R
 import com.android.systemui.shade.shared.flag.DualShadeFlag
 import javax.inject.Inject
@@ -183,21 +184,37 @@ constructor(
             remember(topBarActionsViewModel, showDualShadeSetting) {
                 topBarActionsViewModel.actions(showDualShadeSetting).toMutableStateList()
             }
-        val columns = columnsViewModel.columns
-        val largeTilesSpan = columnsViewModel.largeSpan
+        val qsMediaPlayerEnabled = rememberQsMediaPlayerSettings().qsMediaPlayerEnabled
+        val columns =
+            if (qsMediaPlayerEnabled) {
+                // Keep the edit grid capped at four columns, matching the QS media player panel
+                // (two columns for the stacked tiles and two columns for the media slot).
+                minOf(columnsViewModel.columns, 4)
+            } else {
+                columnsViewModel.columns
+            }
+        val largeTilesSpan =
+            if (qsMediaPlayerEnabled) {
+                viewModel.columnsWithMediaViewModel.largeSpan
+            } else {
+                columnsViewModel.largeSpan
+            }
         val largeTiles by viewModel.iconTilesViewModel.largeTilesState
 
         val currentTiles by rememberUpdatedState(tiles.filter { it.isCurrent })
         val listState =
-            remember(columns, largeTilesSpan) {
+            remember(columns, largeTilesSpan, qsMediaPlayerEnabled) {
                 EditTileListState(
                     currentTiles,
                     largeTiles,
                     columns = columns,
                     largeTilesSpan = largeTilesSpan,
+                    qsMediaPlayerEnabled = qsMediaPlayerEnabled,
                 )
             }
-        LaunchedEffect(currentTiles, largeTiles) { listState.updateTiles(currentTiles, largeTiles) }
+        LaunchedEffect(currentTiles, largeTiles, listState) {
+            listState.updateTiles(currentTiles, largeTiles)
+        }
 
         DefaultEditTileGrid(
             listState = listState,

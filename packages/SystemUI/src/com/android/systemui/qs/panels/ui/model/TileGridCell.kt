@@ -58,6 +58,21 @@ data class SpacerGridCell(
 ) : GridCell
 
 /**
+ * Placeholder for one row of the locked QS media player slot in edit mode.
+ *
+ * This cell reserves the space for the locked media player box and is rendered as a non
+ * interactive slot. It is never included in the list of editable [TileGridCell]s.
+ */
+@Immutable
+data class QsMediaPlayerLockedGridCell(
+    override val row: Int,
+    val width: Int = 1,
+    override val span: GridItemSpan = GridItemSpan(width),
+) : GridCell {
+    val key: String = "qs-media-player-locked-$row"
+}
+
+/**
  * Generates a list of [GridCell] from a list of [SizedTile]
  *
  * Builds rows based on the tiles' widths, and fill each hole with a [SpacerGridCell]
