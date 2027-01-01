@@ -652,6 +652,9 @@ public class MediaControlPanel {
         deviceSuggestionContainer.setImportantForAccessibility(
                 View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         deviceText.setVisibility(View.VISIBLE);
+        if (mMediaViewController.isQsPlayerLayoutActive()) {
+            deviceText.setVisibility(View.GONE);
+        }
         return;
     }
 
@@ -821,6 +824,7 @@ public class MediaControlPanel {
         TextView artistText = mMediaViewHolder.getArtistText();
         ConstraintSet expandedSet = mMediaViewController.getExpandedLayout();
         ConstraintSet collapsedSet = mMediaViewController.getCollapsedLayout();
+        ConstraintSet qsPlayerSet = mMediaViewController.getQsPlayerLayout();
         return mMetadataAnimationHandler.setNext(
                 new Triple(data.getSong(), data.getArtist(), data.isExplicit()),
                 () -> {
@@ -829,6 +833,8 @@ public class MediaControlPanel {
                     setVisibleAndAlpha(expandedSet, R.id.media_explicit_indicator,
                             data.isExplicit());
                     setVisibleAndAlpha(collapsedSet, R.id.media_explicit_indicator,
+                            data.isExplicit());
+                    setVisibleAndAlpha(qsPlayerSet, R.id.media_explicit_indicator,
                             data.isExplicit());
 
                     // refreshState is required here to resize the text views (and prevent ellipsis)
@@ -1047,11 +1053,13 @@ public class MediaControlPanel {
 
         ConstraintSet expandedSet = mMediaViewController.getExpandedLayout();
         ConstraintSet collapsedSet = mMediaViewController.getCollapsedLayout();
+        ConstraintSet qsPlayerSet = mMediaViewController.getQsPlayerLayout();
         if (semanticActions != null) {
             // Hide all the generic buttons
             for (ImageButton b : genericButtons) {
                 setVisibleAndAlpha(collapsedSet, b.getId(), false);
                 setVisibleAndAlpha(expandedSet, b.getId(), false);
+                setVisibleAndAlpha(qsPlayerSet, b.getId(), false);
             }
 
             for (int id : SEMANTIC_ACTIONS_ALL) {
@@ -1064,6 +1072,7 @@ public class MediaControlPanel {
             for (int id : SEMANTIC_ACTIONS_COMPACT) {
                 setVisibleAndAlpha(collapsedSet, id, false);
                 setVisibleAndAlpha(expandedSet, id, false);
+                setVisibleAndAlpha(qsPlayerSet, id, false);
             }
 
             // Set all the generic buttons
@@ -1077,6 +1086,7 @@ public class MediaControlPanel {
                         actions.get(i),
                         collapsedSet,
                         expandedSet,
+                        qsPlayerSet,
                         showInCompact);
             }
             for (; i < genericButtons.size(); i++) {
@@ -1086,6 +1096,7 @@ public class MediaControlPanel {
                         /* mediaAction= */ null,
                         collapsedSet,
                         expandedSet,
+                        qsPlayerSet,
                         /* showInCompact= */ false);
             }
         }
@@ -1119,6 +1130,10 @@ public class MediaControlPanel {
         setVisibleAndAlpha(collapsedSet, R.id.page_left, visible);
         setVisibleAndAlpha(collapsedSet, R.id.page_right, visible);
 
+        ConstraintSet qsPlayerSet = mMediaViewController.getQsPlayerLayout();
+        setVisibleAndAlpha(qsPlayerSet, R.id.page_left, false);
+        setVisibleAndAlpha(qsPlayerSet, R.id.page_right, false);
+
         int guidelineDimen = visible
                 ? R.dimen.qs_media_session_collapsed_guideline_with_arrows
                 : R.dimen.qs_media_session_collapsed_guideline;
@@ -1141,6 +1156,11 @@ public class MediaControlPanel {
         ConstraintSet expandedSet = mMediaViewController.getExpandedLayout();
         expandedSet.setVisibility(R.id.media_progress_bar, getSeekBarVisibility());
         expandedSet.setAlpha(R.id.media_progress_bar, mIsSeekBarEnabled ? 1.0f : 0.0f);
+        ConstraintSet qsPlayerSet = mMediaViewController.getQsPlayerLayout();
+        if (qsPlayerSet != null) {
+            qsPlayerSet.setVisibility(R.id.media_progress_bar, ConstraintSet.GONE);
+            qsPlayerSet.setAlpha(R.id.media_progress_bar, 0.0f);
+        }
     }
 
     private int getSeekBarVisibility() {
@@ -1157,11 +1177,13 @@ public class MediaControlPanel {
             @Nullable MediaAction mediaAction,
             ConstraintSet collapsedSet,
             ConstraintSet expandedSet,
+            ConstraintSet qsPlayerSet,
             boolean showInCompact) {
         bindButtonCommon(button, mediaAction);
         boolean visible = mediaAction != null;
         setVisibleAndAlpha(expandedSet, button.getId(), visible);
         setVisibleAndAlpha(collapsedSet, button.getId(), visible && showInCompact);
+        setVisibleAndAlpha(qsPlayerSet, button.getId(), visible && showInCompact);
     }
 
     private void setSemanticButton(
@@ -1308,6 +1330,7 @@ public class MediaControlPanel {
             MediaButton semanticActions) {
         ConstraintSet collapsedSet = mMediaViewController.getCollapsedLayout();
         ConstraintSet expandedSet = mMediaViewController.getExpandedLayout();
+        ConstraintSet qsPlayerSet = mMediaViewController.getQsPlayerLayout();
         boolean showInCompact = SEMANTIC_ACTIONS_COMPACT.contains(buttonId);
         boolean hideWhenScrubbing = SEMANTIC_ACTIONS_HIDE_WHEN_SCRUBBING.contains(buttonId);
         boolean shouldBeHiddenDueToScrubbing =
@@ -1326,6 +1349,7 @@ public class MediaControlPanel {
         }
         setVisibleAndAlpha(expandedSet, buttonId, visible, notVisibleValue);
         setVisibleAndAlpha(collapsedSet, buttonId, visible && showInCompact);
+        setVisibleAndAlpha(qsPlayerSet, buttonId, visible && showInCompact, notVisibleValue);
     }
 
     /** Updates all the views that might change due to a scrubbing state change. */
@@ -1342,13 +1366,17 @@ public class MediaControlPanel {
 
     private void bindScrubbingTime(MediaData data) {
         ConstraintSet expandedSet = mMediaViewController.getExpandedLayout();
+        ConstraintSet qsPlayerSet = mMediaViewController.getQsPlayerLayout();
         int elapsedTimeId = mMediaViewHolder.getScrubbingElapsedTimeView().getId();
         int totalTimeId = mMediaViewHolder.getScrubbingTotalTimeView().getId();
 
         boolean visible = scrubbingTimeViewsEnabled(data.getSemanticActions()) && mIsScrubbing;
         setVisibleAndAlpha(expandedSet, elapsedTimeId, visible);
         setVisibleAndAlpha(expandedSet, totalTimeId, visible);
-        // Collapsed view is always GONE as set in XML, so doesn't need to be updated dynamically
+        // Collapsed view is always GONE as set in XML, so doesn't need to be updated dynamically.
+        // The compact QS player never shows the scrubbing times.
+        setVisibleAndAlpha(qsPlayerSet, elapsedTimeId, false);
+        setVisibleAndAlpha(qsPlayerSet, totalTimeId, false);
     }
 
     private boolean scrubbingTimeViewsEnabled(@Nullable MediaButton semanticActions) {
@@ -1540,12 +1568,15 @@ public class MediaControlPanel {
         return new ColorMatrixColorFilter(matrix);
     }
 
-    private void setVisibleAndAlpha(ConstraintSet set, int actionId, boolean visible) {
+    private void setVisibleAndAlpha(@Nullable ConstraintSet set, int actionId, boolean visible) {
         setVisibleAndAlpha(set, actionId, visible, ConstraintSet.GONE);
     }
 
-    private void setVisibleAndAlpha(ConstraintSet set, int actionId, boolean visible,
+    private void setVisibleAndAlpha(@Nullable ConstraintSet set, int actionId, boolean visible,
             int notVisibleValue) {
+        if (set == null) {
+            return;
+        }
         set.setVisibility(actionId, visible ? ConstraintSet.VISIBLE : notVisibleValue);
         set.setAlpha(actionId, visible ? 1.0f : 0.0f);
     }
