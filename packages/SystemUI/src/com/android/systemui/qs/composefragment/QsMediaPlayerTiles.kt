@@ -25,8 +25,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,10 +40,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.CornerRounding
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.star
+import androidx.graphics.shapes.toPath
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.systemui.haptics.msdl.qs.TileHapticsViewModel
@@ -149,23 +163,78 @@ private fun ContentScope.QsMediaPlayerMediaSlot(
             media()
         } else {
             Element(Elements.QsMediaPlayerMedia, Modifier.fillMaxSize()) {
-                Box(
-                    modifier =
-                        Modifier.fillMaxSize()
-                            .clip(RoundedCornerShape(CommonTileDefaults.ActiveTileCornerRadius))
-                            .background(LocalAndroidColorScheme.current.surfaceEffect1),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.quick_settings_media_player_no_media),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                }
+                QsMediaPlayerNoMediaCard(Modifier.fillMaxSize())
             }
         }
+    }
+}
+
+/**
+ * M3E cookie-like shape used as the large decorative corner shape in the empty media player card.
+ * Matches the Cookie9Sided polygon recipe from MaterialShapes without depending on experimental
+ * Material3 shape APIs.
+ */
+private val QsMediaPlayerCookieShape: Shape =
+    object : Shape {
+        private val polygon =
+            RoundedPolygon.star(
+                numVerticesPerRadius = 9,
+                innerRadius = 0.8f,
+                rounding = CornerRounding(0.5f),
+            )
+
+        override fun createOutline(
+            size: Size,
+            layoutDirection: LayoutDirection,
+            density: Density,
+        ): Outline {
+            val path = polygon.toPath().asComposePath()
+            val matrix =
+                Matrix().apply {
+                    scale(size.width / 2f, size.height / 2f)
+                    translate(1f, 1f)
+                    rotateZ(-90f)
+                }
+            path.transform(matrix)
+            return Outline.Generic(path)
+        }
+    }
+
+@Composable
+private fun QsMediaPlayerNoMediaCard(modifier: Modifier = Modifier) {
+    val colorScheme = MaterialTheme.colorScheme
+    val shapeSize = 120.dp
+    val shapeOverhang = 32.dp
+
+    Box(
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(CommonTileDefaults.ActiveTileCornerRadius))
+                .background(LocalAndroidColorScheme.current.surfaceEffect1)
+    ) {
+        Box(
+            modifier =
+                Modifier.align(Alignment.TopEnd)
+                    .offset(x = shapeOverhang, y = -shapeOverhang)
+                    .size(shapeSize)
+                    .clip(QsMediaPlayerCookieShape)
+                    .background(colorScheme.secondaryContainer)
+        )
+        Icon(
+            painter = painterResource(id = R.drawable.ic_music_note),
+            contentDescription = null,
+            tint = colorScheme.onSecondaryContainer,
+            modifier =
+                Modifier.align(Alignment.TopEnd)
+                    .padding(top = 20.dp, end = 20.dp)
+                    .size(32.dp),
+        )
+        Text(
+            text = stringResource(id = R.string.quick_settings_media_player_no_media),
+            color = colorScheme.onSurface,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
+        )
     }
 }
 
