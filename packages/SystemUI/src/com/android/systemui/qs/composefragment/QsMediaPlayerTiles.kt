@@ -54,6 +54,7 @@ import com.android.systemui.qs.panels.ui.viewmodel.DetailsViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.TileGridViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.TileViewModel
 import com.android.systemui.qs.pipeline.shared.TileSpec
+import com.android.systemui.qs.shared.ui.QuickSettings.Elements
 import com.android.systemui.qs.shared.ui.QuickSettings.Elements.toElementKey
 import com.android.systemui.res.R
 
@@ -131,7 +132,7 @@ fun ContentScope.QsMediaPlayerTopBlock(
 }
 
 @Composable
-private fun QsMediaPlayerMediaSlot(
+private fun ContentScope.QsMediaPlayerMediaSlot(
     mediaVisible: Boolean,
     media: @Composable () -> Unit,
     modifier: Modifier = Modifier,
@@ -144,23 +145,30 @@ private fun QsMediaPlayerMediaSlot(
         modifier = modifier.height(slotHeight),
         contentAlignment = Alignment.Center,
     ) {
-        if (mediaVisible) {
-            media()
-        } else {
-            Box(
-                modifier =
-                    Modifier.fillMaxSize()
-                        .clip(RoundedCornerShape(CommonTileDefaults.ActiveTileCornerRadius))
-                        .background(LocalAndroidColorScheme.current.surfaceEffect1),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.quick_settings_media_player_no_media),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
+        Element(Elements.QsMediaPlayerMedia, Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (mediaVisible) {
+                    media()
+                } else {
+                    Box(
+                        modifier =
+                            Modifier.fillMaxSize()
+                                .clip(
+                                    RoundedCornerShape(CommonTileDefaults.ActiveTileCornerRadius)
+                                )
+                                .background(LocalAndroidColorScheme.current.surfaceEffect1),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text =
+                                stringResource(R.string.quick_settings_media_player_no_media),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                    }
+                }
             }
         }
     }
