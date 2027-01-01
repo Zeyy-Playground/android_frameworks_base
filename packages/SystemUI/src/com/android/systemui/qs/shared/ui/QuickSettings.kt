@@ -35,6 +35,7 @@ object QuickSettings {
         val FooterActions = ElementKey("QuickSettingsFooterActions")
         val BrightnessSlider = ElementKey("BrightnessSlider")
         val VolumeSlider = ElementKey("VolumeSlider")
+        val QsMediaPlayerMedia = ElementKey("QsMediaPlayerMedia")
 
         fun TileSpec.toElementKey() =
             ElementKey(this.spec, TileIdentity(this), contentPicker = SharedQsTileContentPicker)
