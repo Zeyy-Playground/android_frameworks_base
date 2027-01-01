@@ -22,8 +22,10 @@ import android.animation.AnimatorSet
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Typeface
+import android.text.TextUtils
 import android.view.View
 import android.view.animation.Interpolator
+import android.widget.TextView
 import androidx.annotation.VisibleForTesting
 import androidx.constraintlayout.widget.ConstraintSet
 import androidx.constraintlayout.widget.ConstraintSet.MATCH_CONSTRAINT
@@ -224,6 +226,14 @@ constructor(
     var expandedLayout = ConstraintSet()
         @VisibleForTesting set
 
+    /**
+     * The constraint set used to render the compact QS media player. It applies to QQS and QS
+     * while the QS media player mode is enabled, regardless of expansion, and never to the
+     * lockscreen.
+     */
+    var qsPlayerLayout = ConstraintSet()
+        @VisibleForTesting set
+
     /** Whether the guts are visible for the associated player. */
     var isGutsVisible = false
         private set
@@ -231,12 +241,20 @@ constructor(
     private val mediaPlayerSettingsReader =
         QsMediaPlayerSettingsReader(context) { settings ->
             val compactMode = settings.compactMediaPlayerEnabled
-            if (compactMode != isCompactMode) {
+            val qsMediaPlayerMode = settings.qsMediaPlayerEnabled
+            if (compactMode != isCompactMode || qsMediaPlayerMode != isQsMediaPlayerEnabled) {
                 isCompactMode = compactMode
+                isQsMediaPlayerEnabled = qsMediaPlayerMode
                 refreshState()
             }
         }
     private var isCompactMode: Boolean = mediaPlayerSettingsReader.current.compactMediaPlayerEnabled
+    private var isQsMediaPlayerEnabled: Boolean =
+        mediaPlayerSettingsReader.current.qsMediaPlayerEnabled
+
+    private var isQsPlayerViewOverridesApplied: Boolean = false
+    private var savedTitleEllipsize: TextUtils.TruncateAt? = null
+    private var savedArtistEllipsize: TextUtils.TruncateAt? = null
 
     init {
         setUpListenersAndCallbacks()
@@ -300,14 +318,56 @@ constructor(
 
     private fun ensureAllMeasurements() {
         val mediaStates = mediaHostStatesManager.mediaHostStates
-        for (entry in mediaStates) {
-            obtainViewState(entry.value)
+        for ((location, state) in mediaStates) {
+            obtainViewStateAtLocation(state, location)
         }
     }
 
-    /** Get the constraintSet for a given expansion */
-    private fun constraintSetForExpansion(expansion: Float): ConstraintSet =
-        if (isCompactMode || expansion <= 0f) collapsedLayout else expandedLayout
+    private fun isQsMediaPlayerLayout(@MediaLocation location: Int): Boolean =
+        isQsMediaPlayerEnabled &&
+            (location == MediaHierarchyManager.LOCATION_QS ||
+                location == MediaHierarchyManager.LOCATION_QQS)
+
+    /** Whether the compact QS media player layout is currently active for this player. */
+    fun isQsPlayerLayoutActive(): Boolean = isQsMediaPlayerLayout(currentEndLocation)
+
+    /** Get the constraintSet for a given expansion and location */
+    private fun constraintSetForExpansion(expansion: Float, @MediaLocation location: Int) =
+        when {
+            isQsMediaPlayerLayout(location) -> qsPlayerLayout
+            isCompactMode || expansion <= 0f -> collapsedLayout
+            else -> expandedLayout
+        }
+
+    /** Hide the output switcher label and ellipsize metadata only in the compact QS layout. */
+    private fun applyQsPlayerViewOverrides(enabled: Boolean) {
+        val layout = transitionLayout ?: return
+        val seamlessText = layout.findViewById<TextView>(R.id.media_seamless_text)
+        if (enabled) {
+            val titleText = layout.findViewById<TextView>(R.id.header_title)
+            val artistText = layout.findViewById<TextView>(R.id.header_artist)
+            if (!isQsPlayerViewOverridesApplied) {
+                savedTitleEllipsize = titleText?.ellipsize
+                savedArtistEllipsize = artistText?.ellipsize
+                isQsPlayerViewOverridesApplied = true
+            }
+            seamlessText?.visibility = View.GONE
+            titleText?.ellipsize = TextUtils.TruncateAt.END
+            artistText?.ellipsize = TextUtils.TruncateAt.END
+        } else if (isQsPlayerViewOverridesApplied) {
+            // The device suggestion hides the output switcher label while it is active. Keep that
+            // state when leaving the compact QS layout instead of always restoring VISIBLE.
+            val suggestionButton = layout.findViewById<View>(R.id.device_suggestion_button)
+            val suggestionActive =
+                suggestionButton != null && suggestionButton.visibility == View.VISIBLE
+            seamlessText?.visibility = if (suggestionActive) View.GONE else View.VISIBLE
+            layout.findViewById<TextView>(R.id.header_title)?.ellipsize = savedTitleEllipsize
+            layout.findViewById<TextView>(R.id.header_artist)?.ellipsize = savedArtistEllipsize
+            savedTitleEllipsize = null
+            savedArtistEllipsize = null
+            isQsPlayerViewOverridesApplied = false
+        }
+    }
 
     /** Set the height of UMO background constraints. */
     private fun setBackgroundHeights(height: Int) {
@@ -441,12 +501,20 @@ constructor(
     }
 
     /**
-     * Obtain a new viewState for a given media state. This usually returns a cached state, but if
-     * it's not available, it will recreate one by measuring, which may be expensive.
+     * Obtain a new viewState for a given media state using the current end location. This usually
+     * returns a cached state, but if it's not available, it will recreate one by measuring, which
+     * may be expensive.
      */
     @VisibleForTesting
     fun obtainViewState(
         state: MediaHostState?,
+        isGutsAnimation: Boolean = false,
+    ): TransitionViewState? =
+        obtainViewStateAtLocation(state, currentEndLocation, isGutsAnimation)
+
+    private fun obtainViewStateAtLocation(
+        state: MediaHostState?,
+        @MediaLocation location: Int,
         isGutsAnimation: Boolean = false,
     ): TransitionViewState? {
         MediaControlsInComposeFlag.assertInLegacyMode()
@@ -454,8 +522,11 @@ constructor(
         if (state == null || state.measurementInput == null) {
             return null
         }
+        val useQsPlayerLayout = isQsMediaPlayerLayout(location)
+        // View overrides affect measurement, so apply them even when the view state is cached.
+        applyQsPlayerViewOverrides(useQsPlayerLayout)
         // Only a subset of the state is relevant to get a valid viewState. Let's get the cachekey
-        var cacheKey = getKey(state, isGutsVisible, tmpKey)
+        var cacheKey = getKey(state, isGutsVisible, useQsPlayerLayout, tmpKey)
         val viewState = viewStates[cacheKey]
         if (viewState != null) {
             // we already have cached this measurement, let's continue
@@ -488,7 +559,7 @@ constructor(
             result =
                 transitionLayout!!.calculateViewState(
                     state.measurementInput!!,
-                    constraintSetForExpansion(state.expansion),
+                    constraintSetForExpansion(state.expansion, location),
                     TransitionViewState(),
                 )
 
@@ -503,9 +574,13 @@ constructor(
 
             // Given that we have a measurement and a view, let's get (guaranteed) viewstates
             // from the start and end state and interpolate them
-            val startViewState = obtainViewState(startState, isGutsAnimation) as TransitionViewState
+            val startViewState =
+                obtainViewStateAtLocation(startState, location, isGutsAnimation)
+                    as TransitionViewState
             val endState = state.copy().also { it.expansion = 1.0f }
-            val endViewState = obtainViewState(endState, isGutsAnimation) as TransitionViewState
+            val endViewState =
+                obtainViewStateAtLocation(endState, location, isGutsAnimation)
+                    as TransitionViewState
             result =
                 layoutController.getInterpolatedState(startViewState, endViewState, state.expansion)
         }
@@ -516,12 +591,18 @@ constructor(
         return result
     }
 
-    private fun getKey(state: MediaHostState, guts: Boolean, result: CacheKey): CacheKey {
+    private fun getKey(
+        state: MediaHostState,
+        guts: Boolean,
+        useQsPlayerLayout: Boolean,
+        result: CacheKey,
+    ): CacheKey {
         result.apply {
             heightMeasureSpec = state.measurementInput?.heightMeasureSpec ?: 0
             widthMeasureSpec = state.measurementInput?.widthMeasureSpec ?: 0
             expansion = state.expansion
             gutsVisible = guts
+            qsPlayerLayout = useQsPlayerLayout
         }
         return result
     }
@@ -534,6 +615,9 @@ constructor(
         traceSection("MediaViewController#attach") {
             MediaControlsInComposeFlag.assertInLegacyMode()
 
+            isQsPlayerViewOverridesApplied = false
+            savedTitleEllipsize = null
+            savedArtistEllipsize = null
             loadLayoutConstraints()
             logger.logMediaLocation("attach", currentStartLocation, currentEndLocation)
             this.transitionLayout = transitionLayout
@@ -555,10 +639,13 @@ constructor(
      * all widgets know their location. Calling this method may create a measurement if we don't
      * have a cached value available already.
      */
-    fun getMeasurementsForState(hostState: MediaHostState): MeasurementOutput? =
+    fun getMeasurementsForState(
+        @MediaLocation location: Int,
+        hostState: MediaHostState,
+    ): MeasurementOutput? =
         traceSection("MediaViewController#getMeasurementsForState") {
             // measurements should never factor in the squish fraction
-            val viewState = obtainViewState(hostState) ?: return null
+            val viewState = obtainViewStateAtLocation(hostState, location) ?: return null
             measurement.measuredWidth = viewState.measureWidth
             measurement.measuredHeight = viewState.measureHeight
             return measurement
@@ -590,7 +677,8 @@ constructor(
             // Obtain the view state that we'd want to be at the end
             // The view might not be bound yet or has never been measured and in that case will be
             // reset once the state is fully available
-            var endViewState = obtainViewState(endHostState, isGutsAnimation) ?: return
+            var endViewState =
+                obtainViewStateAtLocation(endHostState, endLocation, isGutsAnimation) ?: return
             endViewState = updateViewStateSize(endViewState, endLocation, tmpState2)!!
             layoutController.setMeasureState(endViewState)
 
@@ -606,7 +694,8 @@ constructor(
             }
 
             val result: TransitionViewState
-            var startViewState = obtainViewState(startHostState, isGutsAnimation)
+            var startViewState =
+                obtainViewStateAtLocation(startHostState, startLocation, isGutsAnimation)
             startViewState = updateViewStateSize(startViewState, startLocation, tmpState3)
 
             if (!endHostState.visible) {
@@ -650,6 +739,7 @@ constructor(
                         tmpState,
                     )
             }
+            applyQsPlayerViewOverrides(isQsMediaPlayerLayout(endLocation))
             logger.logMediaSize(
                 "setCurrentState $startLocation -> $endLocation (progress $transitionProgress)",
                 result.width,
@@ -714,6 +804,7 @@ constructor(
         // These XML resources contain ConstraintSets that will apply to this player's layout
         collapsedLayout.load(context, R.xml.media_session_collapsed)
         expandedLayout.load(context, R.xml.media_session_expanded)
+        qsPlayerLayout.load(context, R.xml.media_session_qs_player)
         refreshState()
     }
 
@@ -730,7 +821,7 @@ constructor(
         val mediaHostState = mediaHostStatesManager.mediaHostStates[location] ?: return null
         MediaControlsInComposeFlag.assertInLegacyMode()
 
-        val viewState = obtainViewState(mediaHostState)
+        val viewState = obtainViewStateAtLocation(mediaHostState, location)
         if (viewState != null) {
             // update the size of the viewstate for the location with the override
             updateViewStateSize(viewState, location, tmpState)
@@ -834,4 +925,5 @@ private data class CacheKey(
     var heightMeasureSpec: Int = -1,
     var expansion: Float = 0.0f,
     var gutsVisible: Boolean = false,
+    var qsPlayerLayout: Boolean = false,
 )

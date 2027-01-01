@@ -86,7 +86,7 @@ class MediaHostStatesManager @Inject constructor(dumpManager: DumpManager) : Dum
             val result = MeasurementOutput(0, 0)
             var changed = false
             for (controller in controllers) {
-                val measurement = controller.getMeasurementsForState(hostState)
+                val measurement = controller.getMeasurementsForState(location, hostState)
                 measurement?.let {
                     if (it.measuredHeight > result.measuredHeight) {
                         result.measuredHeight = it.measuredHeight
