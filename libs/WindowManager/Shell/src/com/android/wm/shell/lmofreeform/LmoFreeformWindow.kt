@@ -29,6 +29,7 @@ import android.util.SparseArray
 import android.util.TypedValue
 import android.view.Choreographer
 import android.view.Display
+import android.view.InsetsBoundingRect
 import android.view.SurfaceControl
 import android.view.WindowInsets
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
@@ -39,7 +40,7 @@ import android.view.WindowManager.TRANSIT_TO_BACK
 import android.view.WindowManager.TRANSIT_TO_FRONT
 import android.view.animation.Interpolator
 import android.view.animation.PathInterpolator
-import android.window.TaskOrganizer.CreateRootTaskRequest
+import android.window.TaskCreationParams
 import android.window.TransitionInfo
 import android.window.WindowContainerToken
 import android.window.WindowContainerTransaction
@@ -146,14 +147,15 @@ class LmoFreeformWindow(
         }
         computeInitialBounds(layout)
         resetToPlacement()
-        controller.taskOrganizer.createRootTask(
-            CreateRootTaskRequest()
-                .setName("LmoFreeform")
-                .setDisplayId(Display.DEFAULT_DISPLAY)
-                .setWindowingMode(WINDOWING_MODE_MULTI_WINDOW)
-                .setRemoveWithTaskOrganizer(true),
-            this
-        )
+        val params = TaskCreationParams.Builder()
+            .setName("LmoFreeform")
+            .setDisplayId(Display.DEFAULT_DISPLAY)
+            .setWindowingMode(WINDOWING_MODE_MULTI_WINDOW)
+            .build()
+        if (controller.taskOrganizer.createTask(params, this) == null) {
+            Slog.e(TAG, "Could not create the root task for ${request.freeformId}")
+            release()
+        }
     }
 
     private fun computeInitialBounds(layout: DisplayLayout) {
@@ -292,7 +294,12 @@ class LmoFreeformWindow(
         controller.onWindowFocusChanged(this)
     }
 
-    override fun onBackPressedOnTaskRoot(taskInfo: RunningTaskInfo) {
+    override fun onBackOnTaskRoot(
+        taskInfo: RunningTaskInfo,
+        isFromBackPress: Boolean,
+        isOptInOnBackInvoked: Boolean,
+        hasOpaqueSibling: Boolean,
+    ) {
         if (!canInteract) return
         if (leaves.size <= 1) close() else controller.removeTask(taskInfo.taskId)
     }
@@ -340,11 +347,13 @@ class LmoFreeformWindow(
             .setInterceptBackPressedOnTaskRoot(token, true)
             .addInsetsSource(
                 token, insetsOwner, 0, WindowInsets.Type.captionBar(),
-                Insets.of(0, decor.topInset, 0, 0), null, 0
+                Insets.of(0, decor.topInset, 0, 0),
+                null as Array<InsetsBoundingRect>?, 0
             )
             .addInsetsSource(
                 token, insetsOwner, 1, WindowInsets.Type.captionBar(),
-                Insets.of(0, 0, 0, decor.bottomInset), null, 0
+                Insets.of(0, 0, 0, decor.bottomInset),
+                null as Array<InsetsBoundingRect>?, 0
             )
             .setAlwaysOnTop(token, true)
             .reorder(token, true)
