@@ -4136,7 +4136,10 @@ public final class ViewRootImpl implements ViewParent,
 
         if (mApplyInsetsRequested) {
             dispatchApplyInsets(host);
-            if (mLayoutRequested) {
+            // Never measure while the window is stopped. Keep mLayoutRequested
+            // pending so the layout is deferred until the window is restarted
+            // with the current configuration.
+            if (mLayoutRequested && (!mStopped || mReportNextDraw)) {
                 // Short-circuit catching a new layout request here, so
                 // we don't need to go through two layout passes when things
                 // change due to fitting system windows, which can happen a lot.
