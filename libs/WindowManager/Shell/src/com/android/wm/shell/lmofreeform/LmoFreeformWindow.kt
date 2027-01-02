@@ -671,6 +671,7 @@ class LmoFreeformWindow(
             return
         }
         finishT.hide(leash)
+        writeCurrent(startT)
         startT.apply()
         motion.cancel()
         if (closeFromSwipe) {
