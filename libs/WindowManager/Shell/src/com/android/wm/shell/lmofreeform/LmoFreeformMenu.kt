@@ -143,7 +143,6 @@ class LmoFreeformMenu(
         blur.setCornerRadius(RADIUS_DP * density)
         blur.setColor(Color.argb(BLUR_TINT_ALPHA, Color.red(color), Color.green(color),
             Color.blue(color)))
-        blur.setApplyRenderNodeAlpha(true)
         return blur
     }
 
